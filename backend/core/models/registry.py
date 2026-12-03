@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any, Literal
+
+from ..errors import CoreError
+
+Task = Literal["classification", "regression"]
+
+
+@dataclass
+class Param:
+    """Un hiperparámetro editable desde la interfaz."""
+
+    name: str
+    type: Literal["int", "float", "bool", "choice"]
+    default: Any
+    label: dict[str, str]                  # {"es": ..., "en": ...}
+    help: dict[str, str] = field(default_factory=dict)
+    min: float | None = None
+    max: float | None = None
+    choices: list[str] | None = None
+    nullable: bool = False                 # vacío = None (p. ej. "sin límite")
+
+    def coerce(self, raw: Any) -> Any:
+        if raw is None or raw == "":
+            if self.nullable:
+                return None
+            return self.default
+        try:
+            if self.type == "int":
+                value: Any = int(raw)
+            elif self.type == "float":
+                value = float(raw)
+            elif self.type == "bool":
+                value = raw if isinstance(raw, bool) else str(raw).lower() in ("1", "true", "yes")
+            else:
+                value = str(raw)
+        except (TypeError, ValueError) as exc:
+            raise CoreError("invalid_param", f"Invalid value for {self.name}: {raw!r}",
+                            param=self.name) from exc
+        if self.type == "choice" and value not in (self.choices or []):
+            raise CoreError("invalid_param", f"Invalid value for {self.name}: {raw!r}",
+                            param=self.name)
+        if self.type in ("int", "float"):
+            if (self.min is not None and value < self.min) or (
+                self.max is not None and value > self.max
+            ):
+                raise CoreError("invalid_param",
+                                f"{self.name} must be between {self.min} and {self.max}",
+                                param=self.name)
+        return value
+
+
+class ModelSpec:
+    """Describe un algoritmo: qué tareas resuelve, sus parámetros y cómo construirlo."""
+
+    key: str = ""
+    label: dict[str, str] = {}
+    description: dict[str, str] = {}
+    tasks: tuple[Task, ...] = ()
+    params: list[Param] = []
+
+    def build(self, task: Task, params: dict[str, Any]):
+        """Devuelve un estimador de scikit-learn sin entrenar."""
+        raise NotImplementedError
+
+    def resolve_params(self, raw: dict[str, Any] | None) -> dict[str, Any]:
+        raw = raw or {}
+        known = {p.name for p in self.params}
+        extra = [k for k in raw if k not in known]
+        if extra:
+            raise CoreError("invalid_param", f"Unknown parameter(s): {', '.join(extra)}",
+                            param=extra[0])
+        return {p.name: p.coerce(raw.get(p.name, p.default)) for p in self.params}
+
+    def to_dict(self) -> dict:
+        return {
+            "key": self.key,
+            "label": self.label,
+            "description": self.description,
+            "tasks": list(self.tasks),
+            "params": [asdict(p) for p in self.params],
+        }
+
+
+REGISTRY: dict[str, ModelSpec] = {}
+
+
+def register(cls: type[ModelSpec]) -> type[ModelSpec]:
+    spec = cls()
+    if not spec.key:
+        raise ValueError(f"{cls.__name__} needs a key")
+    REGISTRY[spec.key] = spec
+    return cls
+
+
+def get(key: str) -> ModelSpec:
+    try:
+        return REGISTRY[key]
+    except KeyError:
+        raise CoreError("unknown_algorithm", f"Unknown algorithm: {key}") from None
+
+
+def available(task: Task | None = None) -> list[ModelSpec]:
+    return [s for s in REGISTRY.values() if task is None or task in s.tasks]
