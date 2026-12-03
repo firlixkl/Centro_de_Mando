@@ -14,6 +14,7 @@ import { notifyError, notifyOk } from '../notify';
 import AdvancedPanel from '../components/AdvancedPanel';
 import LearningCurve from '../components/LearningCurve';
 import MetricsView from '../components/MetricsView';
+import ModelInsights from '../components/ModelInsights';
 import ParamGroups from '../components/ParamGroups';
 
 const KINDS: Kind[] = ['numeric', 'categorical', 'text'];
@@ -341,26 +342,29 @@ export default function TrainPage() {
         </Card>
       )}
 
-      {advOn && job && job.points.length > 0 && !result && (
+      {target && (
         <Card withBorder>
-          <Stack gap="sm">
-            <Title order={5}>{t('train.curveLive')}</Title>
-            <LearningCurve points={job.points} xAxis={job.x_axis}
-              metric={job.task === 'classification' ? 'accuracy' : 'r2'} />
-          </Stack>
-        </Card>
-      )}
+          <Stack gap="md">
+            <Title order={5}>{t('train.step4')}</Title>
+            {!job && !result && <Text size="sm" c="dimmed">{t('train.step4Empty')}</Text>}
 
-      {result && (
-        <Card withBorder>
-          <Stack gap="sm">
-            <Title order={5}>{t('train.result')}: {result.name}</Title>
-            <MetricsView task={result.task} metrics={result.metrics} labelNames={result.label_names} />
-            {advOn && result.history && (
+            {/* Durante el entrenamiento: la curva en vivo */}
+            {training && job && (
+              job.points.length > 0
+                ? <>
+                  <LearningCurve points={job.points} xAxis={job.x_axis}
+                    metric={job.task === 'classification' ? 'accuracy' : 'r2'} />
+                  {job.progress >= 0.99 && <Text size="sm" c="dimmed">{t('train.step4Analyzing')}</Text>}
+                </>
+                : <Text size="sm" c="dimmed">{t('train.training')}</Text>
+            )}
+
+            {/* Al terminar: métricas y todo el análisis */}
+            {result && (
               <>
-                <Text size="sm" fw={500} mt="sm">{t('train.curveLive')}</Text>
-                <LearningCurve points={result.history.points} xAxis={result.history.x_axis}
-                  metric={result.history.metric} stoppedEarly={result.history.stopped_early} />
+                <Text size="sm" fw={600}>{t('train.result')}: {result.name}</Text>
+                <MetricsView task={result.task} metrics={result.metrics} labelNames={result.label_names} />
+                <ModelInsights model={result} />
               </>
             )}
           </Stack>

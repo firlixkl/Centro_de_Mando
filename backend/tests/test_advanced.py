@@ -87,3 +87,15 @@ def test_background_job_via_api(tmp_path, csv_file):
         time.sleep(0.1)
     assert job["state"] == "done", job
     assert len(job["points"]) == 2 and job["model_id"]
+
+
+def test_insights_explain_the_model(ws, dataset):
+    """El análisis se guarda con el modelo y cubre datos, columnas y motivos."""
+    m = training.train(ws, TrainRequest(dataset["id"], "compra",
+                                        {"edad": "numeric", "comentario": "text"},
+                                        "classification", "logistic_regression"))
+    ins = m["insights"]
+    assert "error" not in ins
+    assert ins["data"]["rows_used"] == 120 and ins["baseline"]["score"] > 0.4
+    assert {c["column"] for c in ins["columns"]} == {"edad", "comentario"}
+    assert ins["drivers"]["kind"] == "linear" and ins["findings"]

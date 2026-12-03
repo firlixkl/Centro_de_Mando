@@ -78,6 +78,23 @@ los modelos clásicos de scikit-learn no tienen épocas:
 | Random forest | número de árboles | no; «árboles por paso» y «fracción de filas por árbol» |
 | Árbol de decisión | filas usadas | no |
 
+## Aprendizaje del modelo
+
+Tras entrenar, el paso 4 de Entrenar (y el panel del mismo nombre en Modelos)
+explica el modelo con datos reales (`core/insights.py`):
+
+- **Diagnóstico:** avisos en lenguaje claro: clases desequilibradas, filas con
+  las mismas entradas y distinta etiqueta, columnas vacías, constantes o con
+  pinta de identificador, posible fuga de datos (una columna que sola acierta
+  casi todo), sobreajuste y si el modelo supera a uno que siempre responde lo
+  mismo.
+- **Lo que ha visto:** filas usadas, reparto de clases y texto.
+- **Cómo ha aprendido:** comparación con el modelo «tonto» y la curva.
+- **En qué se fija:** importancia de cada columna y qué palabras, categorías o
+  números empujan hacia cada clase.
+- **Dónde se equivoca:** acierto por clase y los ejemplos que falla con más
+  seguridad (útil para encontrar etiquetas mal puestas).
+
 ## Nombres de las clases
 
 En Modelos → «Nombres de las clases» puedes decir que `1` = «ataque» y

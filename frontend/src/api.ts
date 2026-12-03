@@ -116,6 +116,51 @@ export interface Metrics {
   test_size?: number;
 }
 
+export interface Feature {
+  column: string;
+  kind: 'numeric' | 'category' | 'word';
+  value: string | null;
+  weight: number;
+}
+
+export interface Finding {
+  level: 'ok' | 'info' | 'warn' | 'bad';
+  code: string;
+  params: Record<string, string | number>;
+}
+
+export interface Insights {
+  error?: string;
+  data: {
+    rows_loaded: number;
+    rows_used: number;
+    rows_dropped_target: number;
+    n_features: number;
+    missing: Record<string, number>;
+    duplicate_rows: number;
+    conflicting_rows?: number;
+    classes?: { class: string; count: number; share: number }[];
+    target?: { mean: number; std: number; min: number; max: number };
+    text: { column: string; avg_words: number; empty_share: number }[];
+  };
+  baseline: { score: number; cls?: string; mean?: number; mae?: number };
+  fit: { train: number; val: number; metric: 'accuracy' | 'r2' };
+  columns: { column: string; importance: number; std: number }[];
+  drivers: {
+    kind: 'linear' | 'tree';
+    groups: { class: string | null; other: string | null; positive: Feature[]; negative: Feature[] }[];
+  } | null;
+  classes: { class: string; precision: number; recall: number; support: number }[] | null;
+  errors: {
+    inputs: Record<string, unknown>;
+    actual: string | number;
+    predicted: string | number;
+    confidence?: number | null;
+    error?: number;
+  }[];
+  findings: Finding[];
+}
+
 export interface Model {
   id: number;
   name: string;
@@ -131,6 +176,7 @@ export interface Model {
   advanced: Advanced;
   history: History | null;
   label_names: Record<string, string>;
+  insights: Insights | null;
 }
 
 export interface Prediction {

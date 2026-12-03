@@ -1,14 +1,15 @@
 // Modelos: lista de modelos guardados, métricas, curva, nombres de clases, probar y borrar.
 import { useEffect, useState } from 'react';
 import {
-  Accordion, Badge, Button, Card, Group, Progress, SimpleGrid, Stack, Text, TextInput, Textarea, Title,
+  Accordion, ActionIcon, Badge, Button, Card, Collapse, Group, Progress, SimpleGrid, Stack, Text, TextInput,
+  Textarea, Tooltip, UnstyledButton,
 } from '@mantine/core';
-import { IconDeviceFloppy, IconTrash, IconWand } from '@tabler/icons-react';
+import { IconChevronRight, IconDeviceFloppy, IconSearch, IconTrash, IconWand } from '@tabler/icons-react';
 import { api, type Algorithm, type Model, type Param, type Prediction } from '../api';
 import { useI18n } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
-import LearningCurve from '../components/LearningCurve';
 import ModelExplanation from '../components/ModelExplanation';
+import ModelInsights from '../components/ModelInsights';
 import MetricsView, { classText } from '../components/MetricsView';
 
 function Tester({ model }: { model: Model }) {
@@ -139,63 +140,104 @@ export default function ModelsPage() {
   const replace = (m: Model) => setModels((list) => list.map((x) => (x.id === m.id ? m : x)));
   const algoLabel = (key: string) => loc(algorithms.find((a) => a.key === key)?.label) || key;
 
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const [query, setQuery] = useState('');
+  const toggle = (id: number) => setOpen((cur) => {
+    const next = new Set(cur);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
   if (models.length === 0) return <Text c="dimmed">{t('models.none')}</Text>;
 
+  const q = query.trim().toLowerCase();
+  const shown = models.filter((m) => !q || [m.name, m.dataset_name ?? '', m.target, algoLabel(m.algorithm)]
+    .some((x) => x.toLowerCase().includes(q)));
+  const keyMetric = (m: Model) => (m.task === 'classification'
+    ? { label: t('metrics.f1_macro'), value: `${((m.metrics.f1_macro ?? 0) * 100).toFixed(1)} %` }
+    : { label: t('metrics.r2'), value: (m.metrics.r2 ?? 0).toFixed(3) });
+
   return (
-    <Stack maw={1000}>
-      {models.map((m) => (
-        <Card key={m.id} withBorder>
-          <Stack gap="sm">
-            <Group justify="space-between">
-              <Group gap="xs">
-                <Title order={5}>{m.name}</Title>
-                <Badge variant="light">{algoLabel(m.algorithm)}</Badge>
-                <Badge variant="light" color="gray">
-                  {t(m.task === 'classification' ? 'train.classification' : 'train.regression')}
-                </Badge>
-              </Group>
-              <Button size="xs" variant="subtle" color="red" leftSection={<IconTrash size={14} />} onClick={() => remove(m.id)}>
-                {t('common.delete')}
-              </Button>
+    <Stack maw={1000} gap="sm">
+      <Group justify="space-between">
+        <TextInput placeholder={t('models.search')} leftSection={<IconSearch size={16} />}
+          value={query} onChange={(e) => setQuery(e.currentTarget.value)} w={320} />
+        <Group gap="xs">
+          <Text size="sm" c="dimmed">{shown.length} / {models.length}</Text>
+          <Button size="xs" variant="default" onClick={() => setOpen(new Set(shown.map((m) => m.id)))}>{t('models.expandAll')}</Button>
+          <Button size="xs" variant="default" onClick={() => setOpen(new Set())}>{t('models.collapseAll')}</Button>
+        </Group>
+      </Group>
+
+      {shown.map((m) => {
+        const isOpen = open.has(m.id);
+        const km = keyMetric(m);
+        return (
+          <Card key={m.id} withBorder padding="sm">
+            {/* Cabecera compacta: siempre visible; al pulsarla se despliega el resto */}
+            <Group justify="space-between" wrap="nowrap" gap="sm">
+              <UnstyledButton onClick={() => toggle(m.id)} style={{ flex: 1, minWidth: 0 }} aria-expanded={isOpen}>
+                <Group gap="sm" wrap="nowrap">
+                  <IconChevronRight size={18} style={{ flexShrink: 0, transition: 'transform 150ms', transform: isOpen ? 'rotate(90deg)' : 'none' }} />
+                  <Stack gap={2} style={{ minWidth: 0 }}>
+                    <Group gap="xs" wrap="nowrap">
+                      <Text fw={600} truncate>{m.name}</Text>
+                      <Badge size="sm" variant="light" style={{ flexShrink: 0 }}>{algoLabel(m.algorithm)}</Badge>
+                      <Badge size="sm" variant="light" color="gray" style={{ flexShrink: 0 }}>
+                        {t(m.task === 'classification' ? 'train.classification' : 'train.regression')}
+                      </Badge>
+                    </Group>
+                    <Text size="xs" c="dimmed" truncate>
+                      {t('models.dataset')}: {m.dataset_name ?? '—'} · {t('models.target')}: {m.target} · {new Date(m.created_at).toLocaleString()}
+                    </Text>
+                  </Stack>
+                  <Stack gap={0} align="flex-end" ml="auto" style={{ flexShrink: 0 }}>
+                    <Text size="xs" c="dimmed">{km.label}</Text>
+                    <Text fw={700}>{km.value}</Text>
+                  </Stack>
+                </Group>
+              </UnstyledButton>
+              <Tooltip label={t('common.delete')}>
+                <ActionIcon variant="subtle" color="red" onClick={() => remove(m.id)} aria-label={t('common.delete')}>
+                  <IconTrash size={16} />
+                </ActionIcon>
+              </Tooltip>
             </Group>
-            <Text size="xs" c="dimmed">
-              {t('models.dataset')}: {m.dataset_name ?? '—'} · {t('models.target')}: {m.target} · {t('models.created')}: {new Date(m.created_at).toLocaleString()}
-            </Text>
-            <MetricsView task={m.task} metrics={m.metrics} labelNames={m.label_names} />
-            {/* multiple: cada panel se abre y se cierra por separado */}
-            <Accordion variant="separated" multiple>
-              <Accordion.Item value="test">
-                <Accordion.Control>{t('models.test')}</Accordion.Control>
-                <Accordion.Panel><Tester model={m} /></Accordion.Panel>
-              </Accordion.Item>
-              <Accordion.Item value="labels">
-                <Accordion.Control>{t('models.labels')}</Accordion.Control>
-                <Accordion.Panel>
-                  {m.task === 'classification'
-                    ? <LabelEditor model={m} onSaved={replace} />
-                    : <Text size="sm" c="dimmed">{t('models.regressionNoLabels')}</Text>}
-                </Accordion.Panel>
-              </Accordion.Item>
-              <Accordion.Item value="curve">
-                <Accordion.Control>{t('models.curve')}</Accordion.Control>
-                <Accordion.Panel>
-                  {m.history
-                    ? <LearningCurve points={m.history.points} xAxis={m.history.x_axis}
-                        metric={m.history.metric} stoppedEarly={m.history.stopped_early} />
-                    : <Text size="sm" c="dimmed">{t('models.noCurve')}</Text>}
-                </Accordion.Panel>
-              </Accordion.Item>
-              <Accordion.Item value="params">
-                <Accordion.Control>{t('models.params')}</Accordion.Control>
-                <Accordion.Panel>
-                  <ModelExplanation model={m} generalParams={generalParams}
-                    algorithm={algorithms.find((a) => a.key === m.algorithm)} />
-                </Accordion.Panel>
-              </Accordion.Item>
-            </Accordion>
-          </Stack>
-        </Card>
-      ))}
+
+            <Collapse expanded={isOpen}>
+              <Stack gap="sm" mt="md">
+                <MetricsView task={m.task} metrics={m.metrics} labelNames={m.label_names} />
+                {/* multiple: cada panel se abre y se cierra por separado */}
+                <Accordion variant="separated" multiple>
+                  <Accordion.Item value="test">
+                    <Accordion.Control>{t('models.test')}</Accordion.Control>
+                    <Accordion.Panel><Tester model={m} /></Accordion.Panel>
+                  </Accordion.Item>
+                  <Accordion.Item value="insights">
+                    <Accordion.Control>{t('models.learning')}</Accordion.Control>
+                    <Accordion.Panel><ModelInsights model={m} /></Accordion.Panel>
+                  </Accordion.Item>
+                  <Accordion.Item value="labels">
+                    <Accordion.Control>{t('models.labels')}</Accordion.Control>
+                    <Accordion.Panel>
+                      {m.task === 'classification'
+                        ? <LabelEditor model={m} onSaved={replace} />
+                        : <Text size="sm" c="dimmed">{t('models.regressionNoLabels')}</Text>}
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                  <Accordion.Item value="params">
+                    <Accordion.Control>{t('models.params')}</Accordion.Control>
+                    <Accordion.Panel>
+                      <ModelExplanation model={m} generalParams={generalParams}
+                        algorithm={algorithms.find((a) => a.key === m.algorithm)} />
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                </Accordion>
+              </Stack>
+            </Collapse>
+          </Card>
+        );
+      })}
     </Stack>
   );
 }

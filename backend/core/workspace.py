@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS models (
     created_at   TEXT NOT NULL,
     advanced     TEXT NOT NULL DEFAULT '{}',
     history      TEXT NOT NULL DEFAULT '[]',
-    label_names  TEXT NOT NULL DEFAULT '{}'
+    label_names  TEXT NOT NULL DEFAULT '{}',
+    insights     TEXT NOT NULL DEFAULT 'null'
 );
 CREATE TABLE IF NOT EXISTS presets (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,6 +52,7 @@ MIGRATIONS = {
         "advanced": "TEXT NOT NULL DEFAULT '{}'",
         "history": "TEXT NOT NULL DEFAULT '[]'",
         "label_names": "TEXT NOT NULL DEFAULT '{}'",
+        "insights": "TEXT NOT NULL DEFAULT 'null'",
     },
 }
 

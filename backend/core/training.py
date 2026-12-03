@@ -15,7 +15,7 @@ from sklearn import metrics as skm
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
-from . import datasets, models
+from . import datasets, insights, models
 from .curves import FitContext
 from .errors import CoreError
 from .models.registry import Param, resolve
@@ -135,6 +135,7 @@ def train(ws: Workspace, req: TrainRequest,
     y = df[req.target]
     if req.task == "regression":
         y = pd.to_numeric(y, errors="coerce")
+    rows_loaded = len(df)
     keep = y.notna()
     df, y = df[keep], y[keep]
     if general["max_rows"] and len(df) > general["max_rows"]:
@@ -186,16 +187,22 @@ def train(ws: Workspace, req: TrainRequest,
     m.update(train_rows=len(X_tr), test_rows=len(X_te), fit_seconds=round(fit_seconds, 3),
              test_size=req.test_size)
 
+    insight = insights.compute(
+        task=req.task, features=req.features, X=X, y=y, X_tr=X_tr, y_tr=y_tr, X_te=X_te,
+        y_te=y_te, pipeline=pipeline, rows_loaded=rows_loaded,
+        rows_dropped=int((~keep).sum()), seed=seed,
+    )
+
     name = req.name or f"{spec.label.get('en', spec.key)} · {req.target}"
     advanced = {"general": general, "model": model_adv}
     with ws.db() as con:
         cur = con.execute(
             "INSERT INTO models(name, algorithm, task, dataset_id, dataset_name, target,"
-            " features, params, metrics, file, created_at, advanced, history)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)",
+            " features, params, metrics, file, created_at, advanced, history, insights)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)",
             (name, req.algorithm, req.task, ds["id"], ds["name"], req.target,
              json.dumps(req.features), json.dumps(params), json.dumps(m), _now(),
-             json.dumps(advanced), json.dumps(ctx.history)),
+             json.dumps(advanced), json.dumps(ctx.history), json.dumps(insight, default=str)),
         )
         model_id = cur.lastrowid
         file_name = f"model_{model_id}.joblib"
@@ -209,7 +216,7 @@ def train(ws: Workspace, req: TrainRequest,
 # --------------------------------------------------------------------------- #
 def _record(row) -> dict:
     d = dict(row)
-    for k in ("features", "params", "metrics", "advanced", "history", "label_names"):
+    for k in ("features", "params", "metrics", "advanced", "history", "label_names", "insights"):
         d[k] = json.loads(d[k])
     if not d["history"]:
         d["history"] = None  # modelos entrenados antes de existir la curva
