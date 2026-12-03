@@ -9,7 +9,16 @@ const KEYS: Record<Task, (keyof Metrics)[]> = {
 };
 const PERCENT = new Set<keyof Metrics>(['accuracy', 'f1_macro', 'precision_macro', 'recall_macro']);
 
-export default function MetricsView({ task, metrics }: { task: Task; metrics: Metrics }) {
+/** Muestra "ataque (1)" si la clase "1" tiene nombre; si no, solo "1". */
+export const classText = (c: string, names?: Record<string, string>) => (names?.[c] ? `${names[c]} (${c})` : c);
+
+interface Props {
+  task: Task;
+  metrics: Metrics;
+  labelNames?: Record<string, string>;
+}
+
+export default function MetricsView({ task, metrics, labelNames }: Props) {
   const { t } = useI18n();
   const cm = metrics.confusion_matrix;
   const fmt = (k: keyof Metrics) => {
@@ -38,13 +47,13 @@ export default function MetricsView({ task, metrics }: { task: Task; metrics: Me
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th />
-                  {cm.labels.map((l) => <Table.Th key={l}>{l}</Table.Th>)}
+                  {cm.labels.map((l) => <Table.Th key={l}>{classText(l, labelNames)}</Table.Th>)}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {cm.matrix.map((row, i) => (
                   <Table.Tr key={cm.labels[i]}>
-                    <Table.Th>{cm.labels[i]}</Table.Th>
+                    <Table.Th>{classText(cm.labels[i], labelNames)}</Table.Th>
                     {row.map((n, j) => (
                       <Table.Td key={j} fw={i === j ? 700 : undefined} c={i === j ? 'teal' : undefined}>{n}</Table.Td>
                     ))}

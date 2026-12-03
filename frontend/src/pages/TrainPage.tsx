@@ -1,19 +1,26 @@
 // Entrenar: dataset -> objetivo y tipo de problema -> columnas -> algoritmo y parámetros.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Badge, Button, Card, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Slider, Stack,
-  Table, Text, TextInput, Title,
+  Alert, Badge, Button, Card, Checkbox, Collapse, Group, Progress, SegmentedControl, Select,
+  SimpleGrid, Slider, Stack, Switch, Table, Text, TextInput, Title,
 } from '@mantine/core';
-import { IconPlayerPlay } from '@tabler/icons-react';
+import { IconAlertTriangle, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
 import {
-  api, type Algorithm, type ColumnProfile, type Dataset, type Kind, type Model, type Task,
+  api, ApiError, type Algorithm, type ColumnProfile, type Dataset, type Job, type Kind, type Model,
+  type Param, type PresetConfig, type Task,
 } from '../api';
 import { useI18n } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
+import AdvancedPanel from '../components/AdvancedPanel';
+import LearningCurve from '../components/LearningCurve';
 import MetricsView from '../components/MetricsView';
 import ParamField from '../components/ParamField';
 
 const KINDS: Kind[] = ['numeric', 'categorical', 'text'];
+const POLL_MS = 400;
+
+type Values = Record<string, unknown>;
+const defaults = (ps: Param[] = []): Values => Object.fromEntries(ps.map((p) => [p.name, p.default]));
 
 export default function TrainPage() {
   const { t, loc, errorText } = useI18n();
@@ -29,14 +36,27 @@ export default function TrainPage() {
   const [params, setParams] = useState<Record<string, unknown>>({});
   const [testPct, setTestPct] = useState(20);
   const [name, setName] = useState('');
-  const [training, setTraining] = useState(false);
   const [result, setResult] = useState<Model | null>(null);
+  // Modo avanzado (se recuerda entre visitas; apagado por defecto).
+  const [advOn, setAdvOn] = useState(() => localStorage.getItem('advanced') === '1');
+  const [generalParams, setGeneralParams] = useState<Param[]>([]);
+  const [general, setGeneral] = useState<Values>({});
+  const [modelAdv, setModelAdv] = useState<Values>({});
+  const pendingPreset = useRef<PresetConfig | null>(null);
+  // Entrenamiento en segundo plano.
+  const [job, setJob] = useState<Job | null>(null);
+  const timer = useRef<number | null>(null);
+  const training = job?.state === 'queued' || job?.state === 'running';
+
+  useEffect(() => () => { if (timer.current) window.clearInterval(timer.current); }, []);
 
   useEffect(() => {
-    Promise.all([api.datasets(), api.algorithms()])
-      .then(([ds, al]) => {
+    Promise.all([api.datasets(), api.algorithms(), api.trainingOptions()])
+      .then(([ds, al, gen]) => {
         setDatasets(ds);
         setAlgorithms(al);
+        setGeneralParams(gen);
+        setGeneral(defaults(gen));
         setDatasetId(ds[0]?.id ?? null);
       })
       .catch((e) => notifyError(t('common.error'), errorText(e)));
@@ -73,31 +93,81 @@ export default function TrainPage() {
     if (!usable.some((a) => a.key === algoKey)) setAlgoKey(usable[0]?.key ?? null);
   }, [usable, algoKey]);
 
+  // Al cambiar de algoritmo: sus valores por defecto, o los del preset que se está cargando.
   useEffect(() => {
-    setParams(Object.fromEntries((algo?.params ?? []).map((p) => [p.name, p.default])));
+    const preset = pendingPreset.current?.algorithm === algo?.key ? pendingPreset.current : null;
+    pendingPreset.current = null;
+    setParams({ ...defaults(algo?.params), ...(preset?.params ?? {}) });
+    setModelAdv({ ...defaults(algo?.advanced_params), ...(preset?.advanced?.model ?? {}) });
   }, [algo]);
+
+  const loadPreset = (c: PresetConfig) => {
+    setGeneral({ ...defaults(generalParams), ...(c.advanced?.general ?? {}) });
+    if (c.test_size) setTestPct(Math.round(c.test_size * 100));
+    if (c.algorithm === algoKey && c.task === task) {
+      setParams({ ...defaults(algo?.params), ...c.params });
+      setModelAdv({ ...defaults(algo?.advanced_params), ...(c.advanced?.model ?? {}) });
+    } else {
+      pendingPreset.current = c;
+      setTask(c.task);
+      setAlgoKey(c.algorithm);
+    }
+  };
+
+  const currentConfig = (): PresetConfig | null =>
+    algo ? { algorithm: algo.key, task, params, advanced: { general, model: modelAdv }, test_size: testPct / 100 } : null;
+
+  const toggleAdvanced = (on: boolean) => {
+    localStorage.setItem('advanced', on ? '1' : '0');
+    setAdvOn(on);
+  };
 
   const features = Object.fromEntries(
     profile.filter((c) => c.name !== target && selected[c.name]).map((c) => [c.name, kinds[c.name]]),
   ) as Record<string, Kind>;
 
+  const poll = (id: string) => {
+    timer.current = window.setInterval(async () => {
+      try {
+        const j = await api.job(id);
+        setJob(j);
+        if (j.state === 'queued' || j.state === 'running') return;
+        window.clearInterval(timer.current!);
+        if (j.state === 'done' && j.model_id != null) {
+          setResult(await api.model(j.model_id));
+          notifyOk(t('train.done'));
+        } else if (j.state === 'cancelled') {
+          notifyOk(t('train.cancelled'));
+        } else if (j.error) {
+          notifyError(t('common.error'), errorText(new ApiError(j.error.code, j.error.message)));
+        }
+      } catch (e) {
+        window.clearInterval(timer.current!);
+        notifyError(t('common.error'), errorText(e));
+        setJob(null);
+      }
+    }, POLL_MS);
+  };
+
   const submit = async () => {
     if (datasetId == null || !target || !algo) return;
-    setTraining(true);
     setResult(null);
     try {
-      const model = await api.train({
+      const j = await api.startJob({
         dataset_id: datasetId, target, task, algorithm: algo.key, features, params,
         test_size: testPct / 100, name: name.trim() || undefined,
+        // Sin modo avanzado se usan los valores por defecto del backend.
+        advanced: advOn ? { general, model: modelAdv } : {},
       });
-      setResult(model);
-      notifyOk(t('train.done'));
+      setJob(j);
+      poll(j.id);
     } catch (e) {
       notifyError(t('common.error'), errorText(e));
-    } finally {
-      setTraining(false);
     }
   };
+
+  const targetInfo = profile.find((c) => c.name === target);
+  const fewValues = task === 'regression' && targetInfo && targetInfo.n_unique <= 10;
 
   if (datasets.length === 0) return <Text c="dimmed">{t('train.noDatasets')}</Text>;
 
@@ -144,6 +214,11 @@ export default function TrainPage() {
               </Stack>
             </Group>
             <Text size="xs" c="dimmed">{t(task === 'classification' ? 'train.classificationHint' : 'train.regressionHint')}</Text>
+            {fewValues && (
+              <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={18} />} p="xs">
+                <Text size="sm">{t('train.fewValuesRegression', { n: targetInfo!.n_unique })}</Text>
+              </Alert>
+            )}
 
             <Text size="sm" fw={500} mt="sm">{t('train.features')}</Text>
             <Text size="xs" c="dimmed">{t('train.featuresHint')}</Text>
@@ -208,13 +283,60 @@ export default function TrainPage() {
               <Slider value={testPct} onChange={setTestPct} min={5} max={50} step={5} label={(v) => `${v} %`} />
             </Stack>
             <TextInput label={t('train.modelName')} w={300} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+
+            <Switch
+              mt="xs"
+              label={t('train.advanced')}
+              description={t('train.advancedHint')}
+              checked={advOn}
+              onChange={(e) => toggleAdvanced(e.currentTarget.checked)}
+            />
+            <Collapse expanded={advOn}>
+              <Card withBorder bg="var(--mantine-color-default-hover)">
+                <AdvancedPanel
+                  modelParams={algo?.advanced_params ?? []}
+                  modelValues={modelAdv}
+                  onModelChange={setModelAdv}
+                  generalParams={generalParams}
+                  generalValues={general}
+                  onGeneralChange={setGeneral}
+                  currentConfig={currentConfig}
+                  onLoadPreset={loadPreset}
+                />
+              </Card>
+            </Collapse>
+
             <Group>
               <Button leftSection={<IconPlayerPlay size={16} />} onClick={submit} loading={training}
                 disabled={Object.keys(features).length === 0}>
-                {training ? t('train.training') : t('train.submit')}
+                {t('train.submit')}
               </Button>
+              {training && job && (
+                <Button variant="default" leftSection={<IconPlayerStop size={16} />}
+                  onClick={() => api.cancelJob(job.id).catch(() => undefined)}>
+                  {t('train.cancel')}
+                </Button>
+              )}
               <Badge variant="light" color="gray">{Object.keys(features).length} {t('common.columns')}</Badge>
             </Group>
+            {training && job && (
+              <Stack gap={4} maw={520}>
+                <Text size="xs" c="dimmed">
+                  {job.state === 'queued' ? t('train.queued') : `${t('train.training')} ${Math.round(job.progress * 100)} %`}
+                </Text>
+                <Progress value={job.progress * 100} animated striped />
+              </Stack>
+            )}
+          </Stack>
+        </Card>
+      )}
+
+      {advOn && job && job.points.length > 0 && !result && (
+        <Card withBorder>
+          <Stack gap="sm">
+            <Title order={5}>{t('train.curveLive')}</Title>
+            <LearningCurve points={job.points} xAxis={job.x_axis}
+              metric={job.task === 'classification' ? 'accuracy' : 'r2'} />
           </Stack>
         </Card>
       )}
@@ -223,7 +345,14 @@ export default function TrainPage() {
         <Card withBorder>
           <Stack gap="sm">
             <Title order={5}>{t('train.result')}: {result.name}</Title>
-            <MetricsView task={result.task} metrics={result.metrics} />
+            <MetricsView task={result.task} metrics={result.metrics} labelNames={result.label_names} />
+            {advOn && result.history && (
+              <>
+                <Text size="sm" fw={500} mt="sm">{t('train.curveLive')}</Text>
+                <LearningCurve points={result.history.points} xAxis={result.history.x_axis}
+                  metric={result.history.metric} stoppedEarly={result.history.stopped_early} />
+              </>
+            )}
           </Stack>
         </Card>
       )}

@@ -60,19 +60,27 @@ class ModelSpec:
     description: dict[str, str] = {}
     tasks: tuple[Task, ...] = ()
     params: list[Param] = []
+    # Parámetros internos del entrenamiento, visibles solo en el modo avanzado.
+    advanced_params: list[Param] = []
 
-    def build(self, task: Task, params: dict[str, Any]):
+    def build(self, task: Task, params: dict[str, Any], advanced: dict[str, Any]):
         """Devuelve un estimador de scikit-learn sin entrenar."""
         raise NotImplementedError
 
+    def fit(self, ctx, params: dict[str, Any], advanced: dict[str, Any]):
+        """Entrena informando de la curva de aprendizaje y devuelve el estimador.
+
+        Por defecto: curva por cantidad de datos (vale para cualquier modelo).
+        Los modelos con épocas o árboles la sobrescriben (ver builtin.py).
+        """
+        from ..curves import data_size_curve
+        return data_size_curve(self.build(ctx.task, params, advanced), ctx)
+
     def resolve_params(self, raw: dict[str, Any] | None) -> dict[str, Any]:
-        raw = raw or {}
-        known = {p.name for p in self.params}
-        extra = [k for k in raw if k not in known]
-        if extra:
-            raise CoreError("invalid_param", f"Unknown parameter(s): {', '.join(extra)}",
-                            param=extra[0])
-        return {p.name: p.coerce(raw.get(p.name, p.default)) for p in self.params}
+        return resolve(self.params, raw)
+
+    def resolve_advanced(self, raw: dict[str, Any] | None) -> dict[str, Any]:
+        return resolve(self.advanced_params, raw)
 
     def to_dict(self) -> dict:
         return {
@@ -81,7 +89,19 @@ class ModelSpec:
             "description": self.description,
             "tasks": list(self.tasks),
             "params": [asdict(p) for p in self.params],
+            "advanced_params": [asdict(p) for p in self.advanced_params],
         }
+
+
+def resolve(spec: list[Param], raw: dict[str, Any] | None) -> dict[str, Any]:
+    """Valida y completa con valores por defecto un diccionario de parámetros."""
+    raw = raw or {}
+    known = {p.name for p in spec}
+    extra = [k for k in raw if k not in known]
+    if extra:
+        raise CoreError("invalid_param", f"Unknown parameter(s): {', '.join(extra)}",
+                        param=extra[0])
+    return {p.name: p.coerce(raw.get(p.name, p.default)) for p in spec}
 
 
 REGISTRY: dict[str, ModelSpec] = {}

@@ -48,6 +48,53 @@ export interface Algorithm {
   description: Localized;
   tasks: Task[];
   params: Param[];
+  advanced_params: Param[];
+}
+
+export interface CurvePoint {
+  x: number;
+  train_score: number;
+  val_score: number;
+  train_loss?: number;
+  val_loss?: number;
+}
+
+export interface History {
+  x_axis: 'rows' | 'epochs' | 'trees';
+  metric: 'accuracy' | 'r2';
+  points: CurvePoint[];
+  stopped_early?: number;
+}
+
+export interface Advanced {
+  general?: Record<string, unknown>;
+  model?: Record<string, unknown>;
+}
+
+export interface Job {
+  id: string;
+  state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  progress: number;
+  points: CurvePoint[];
+  x_axis: History['x_axis'] | null;
+  model_id: number | null;
+  error: { code: string; message: string } | null;
+  algorithm: string;
+  task: Task;
+}
+
+export interface PresetConfig {
+  algorithm: string;
+  task: Task;
+  params: Record<string, unknown>;
+  advanced: Advanced;
+  test_size: number;
+}
+
+export interface Preset {
+  id: number;
+  name: string;
+  config: PresetConfig;
 }
 
 export interface Metrics {
@@ -56,6 +103,7 @@ export interface Metrics {
   precision_macro?: number;
   recall_macro?: number;
   confusion_matrix?: { labels: string[]; matrix: number[][] };
+  classes?: string[];
   r2?: number;
   mae?: number;
   rmse?: number;
@@ -76,10 +124,14 @@ export interface Model {
   params: Record<string, unknown>;
   metrics: Metrics;
   created_at: string;
+  advanced: Advanced;
+  history: History | null;
+  label_names: Record<string, string>;
 }
 
 export interface Prediction {
   prediction: string | number;
+  label?: string | null;
   probabilities?: Record<string, number>;
 }
 
@@ -92,6 +144,7 @@ export interface TrainBody {
   params: Record<string, unknown>;
   test_size: number;
   name?: string;
+  advanced?: Advanced;
 }
 
 /** Error con el código estable que devuelve el backend (se traduce en la UI). */
@@ -147,7 +200,18 @@ export const api = {
     request(`/datasets/${id}/rows/${rowid}`, { method: 'DELETE' }),
 
   models: () => request<Model[]>('/models'),
-  train: (body: TrainBody) => request<Model>('/models/train', json('POST', body)),
+  model: (id: number) => request<Model>(`/models/${id}`),
+  trainingOptions: () => request<Param[]>('/training/options'),
+  startJob: (body: TrainBody) => request<Job>('/jobs', json('POST', body)),
+  job: (id: string) => request<Job>(`/jobs/${id}`),
+  cancelJob: (id: string) => request<Job>(`/jobs/${id}/cancel`, { method: 'POST' }),
+  setLabels: (id: number, names: Record<string, string>) =>
+    request<Model>(`/models/${id}/labels`, json('PUT', { names })),
+
+  presets: () => request<Preset[]>('/presets'),
+  savePreset: (name: string, config: PresetConfig) =>
+    request<Preset>('/presets', json('POST', { name, config })),
+  deletePreset: (id: number) => request(`/presets/${id}`, { method: 'DELETE' }),
   deleteModel: (id: number) => request(`/models/${id}`, { method: 'DELETE' }),
   predict: (id: number, rows: Record<string, unknown>[]) =>
     request<{ results: Prediction[] }>(`/models/${id}/predict`, json('POST', { rows })),

@@ -31,9 +31,28 @@ CREATE TABLE IF NOT EXISTS models (
     params       TEXT NOT NULL,
     metrics      TEXT NOT NULL,
     file         TEXT NOT NULL,
-    created_at   TEXT NOT NULL
+    created_at   TEXT NOT NULL,
+    advanced     TEXT NOT NULL DEFAULT '{}',
+    history      TEXT NOT NULL DEFAULT '[]',
+    label_names  TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS presets (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL UNIQUE,
+    config      TEXT NOT NULL,
+    created_at  TEXT NOT NULL
 );
 """
+
+# Columnas añadidas después de la primera versión: se crean en bases de datos
+# antiguas para no perder los modelos ya entrenados.
+MIGRATIONS = {
+    "models": {
+        "advanced": "TEXT NOT NULL DEFAULT '{}'",
+        "history": "TEXT NOT NULL DEFAULT '[]'",
+        "label_names": "TEXT NOT NULL DEFAULT '{}'",
+    },
+}
 
 
 class Workspace:
@@ -44,6 +63,11 @@ class Workspace:
         self.models_dir.mkdir(parents=True, exist_ok=True)
         with self.db() as con:
             con.executescript(SCHEMA)
+            for table, cols in MIGRATIONS.items():
+                have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
+                for col, decl in cols.items():
+                    if col not in have:
+                        con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
 
     @contextmanager
     def db(self):

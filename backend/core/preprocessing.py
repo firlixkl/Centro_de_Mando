@@ -47,22 +47,29 @@ def prepare_frame(df: pd.DataFrame, features: dict[str, str]) -> pd.DataFrame:
     return out
 
 
-def build_preprocessor(features: dict[str, str]) -> ColumnTransformer:
+def build_preprocessor(features: dict[str, str], options: dict | None = None) -> ColumnTransformer:
+    """`options` viene del modo avanzado (ver training.GENERAL_ADVANCED)."""
+    o = {"scale_numeric": True, "tfidf_max_features": TFIDF_MAX_FEATURES,
+         "ngram_max": 2, "tfidf_min_df": 1, "onehot_min_frequency": None, **(options or {})}
     numeric = [c for c, k in features.items() if k == "numeric"]
     categorical = [c for c, k in features.items() if k == "categorical"]
     text = [c for c, k in features.items() if k == "text"]
 
     transformers = []
     if numeric:
-        transformers.append(("num", Pipeline([
-            ("impute", SimpleImputer(strategy="median", keep_empty_features=True)),
-            ("scale", StandardScaler()),
-        ]), numeric))
+        steps = [("impute", SimpleImputer(strategy="median", keep_empty_features=True))]
+        if o["scale_numeric"]:
+            steps.append(("scale", StandardScaler()))
+        transformers.append(("num", Pipeline(steps), numeric))
     if categorical:
-        transformers.append(("cat", OneHotEncoder(handle_unknown="ignore"), categorical))
+        transformers.append(("cat", OneHotEncoder(
+            handle_unknown="infrequent_if_exist" if o["onehot_min_frequency"] else "ignore",
+            min_frequency=o["onehot_min_frequency"],
+        ), categorical))
     for col in text:
         # Un vectorizador por columna de texto (recibe la columna como 1D).
         transformers.append((f"txt_{col}", TfidfVectorizer(
-            max_features=TFIDF_MAX_FEATURES, ngram_range=(1, 2), sublinear_tf=True,
+            max_features=o["tfidf_max_features"], ngram_range=(1, o["ngram_max"]),
+            min_df=o["tfidf_min_df"], sublinear_tf=True,
         ), col))
     return ColumnTransformer(transformers, sparse_threshold=0.3)

@@ -7,6 +7,7 @@ Se arranca con: uvicorn --factory api.main:create_app
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 import shutil
 import tempfile
 from pathlib import Path
@@ -17,7 +18,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from core import CoreError, Workspace, datasets, models, training
+from core import CoreError, Workspace, datasets, models, presets, training
+from core.jobs import JobManager
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
@@ -35,6 +37,16 @@ class TrainBody(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
     test_size: float = 0.2
     name: str | None = None
+    advanced: dict[str, Any] = Field(default_factory=dict)
+
+
+class LabelNames(BaseModel):
+    names: dict[str, str]
+
+
+class PresetBody(BaseModel):
+    name: str
+    config: dict[str, Any]
 
 
 class PredictBody(BaseModel):
@@ -43,8 +55,16 @@ class PredictBody(BaseModel):
 
 def create_app(data_dir: str | Path | None = None) -> FastAPI:
     ws = Workspace(data_dir or os.environ.get("CDM_DATA_DIR", DEFAULT_DATA_DIR))
-    app = FastAPI(title="Centro de mando ML", version="0.1.0")
+    jobs = JobManager(ws)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        jobs.shutdown()  # al parar el servidor, cancela entrenamientos en curso
+
+    app = FastAPI(title="Centro de mando ML", version="0.2.0", lifespan=lifespan)
     app.state.ws = ws
+    app.state.jobs = jobs
     app.add_middleware(
         CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
         allow_methods=["*"], allow_headers=["*"],
@@ -117,9 +137,46 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
         return {"ok": True}
 
     # ----------------------------------------------------------------- models
+    @api.get("/training/options")
+    def training_options():
+        """Opciones avanzadas comunes (datos, curva, preprocesado)."""
+        return training.general_options()
+
     @api.post("/models/train")
     def train(body: TrainBody):
+        """Entrena y espera al resultado (cómodo desde scripts)."""
         return training.train(ws, training.TrainRequest(**body.model_dump()))
+
+    # ------------------------------------------------- trabajos en segundo plano
+    @api.post("/jobs")
+    def start_job(body: TrainBody):
+        return jobs.start(training.TrainRequest(**body.model_dump()))
+
+    @api.get("/jobs")
+    def list_jobs():
+        return jobs.list()
+
+    @api.get("/jobs/{job_id}")
+    def get_job(job_id: str):
+        return jobs.get(job_id)
+
+    @api.post("/jobs/{job_id}/cancel")
+    def cancel_job(job_id: str):
+        return jobs.cancel(job_id)
+
+    # ---------------------------------------------------------------- presets
+    @api.get("/presets")
+    def list_presets():
+        return presets.list_presets(ws)
+
+    @api.post("/presets")
+    def save_preset(body: PresetBody):
+        return presets.save_preset(ws, body.name, body.config)
+
+    @api.delete("/presets/{preset_id}")
+    def delete_preset(preset_id: int):
+        presets.delete_preset(ws, preset_id)
+        return {"ok": True}
 
     @api.get("/models")
     def list_models():
@@ -128,6 +185,10 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
     @api.get("/models/{model_id}")
     def get_model(model_id: int):
         return training.get_model(ws, model_id)
+
+    @api.put("/models/{model_id}/labels")
+    def set_labels(model_id: int, body: LabelNames):
+        return training.set_label_names(ws, model_id, body.names)
 
     @api.delete("/models/{model_id}")
     def delete_model(model_id: int):
