@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from core import CoreError, Workspace, datasets, models, presets, training
+from core import CoreError, Workspace, cleaning, datasets, models, presets, training
 from core.jobs import JobManager
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
@@ -38,6 +38,13 @@ class TrainBody(BaseModel):
     test_size: float = 0.2
     name: str | None = None
     advanced: dict[str, Any] = Field(default_factory=dict)
+
+
+class CleanBody(BaseModel):
+    ops: dict[str, Any] = Field(default_factory=dict)
+    dry_run: bool = True
+    mode: str = "new"          # new | replace
+    name: str | None = None
 
 
 class LabelNames(BaseModel):
@@ -121,6 +128,14 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
     @api.get("/datasets/{ds_id}/profile")
     def profile(ds_id: int):
         return datasets.profile(ws, ds_id)
+
+    @api.get("/datasets/{ds_id}/quality")
+    def quality(ds_id: int, target: str | None = None):
+        return cleaning.quality(ws, ds_id, target or None)
+
+    @api.post("/datasets/{ds_id}/clean")
+    def clean(ds_id: int, body: CleanBody):
+        return cleaning.clean(ws, ds_id, body.ops, body.dry_run, body.mode, body.name)
 
     @api.post("/datasets/{ds_id}/rows")
     def add_row(ds_id: int, body: RowValues):

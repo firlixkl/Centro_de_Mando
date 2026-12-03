@@ -91,6 +91,30 @@ def import_csv(ws: Workspace, path: str | Path, name: str) -> dict:
     return get_dataset(ws, ds_id)
 
 
+def create_from_frame(ws: Workspace, df: pd.DataFrame, name: str) -> dict:
+    """Guarda un DataFrame como dataset nuevo (lo usa la limpieza)."""
+    with ws.db() as con:
+        cur = con.execute(
+            "INSERT INTO datasets(name, table_name, created_at) VALUES (?, '', ?)", (name, _now()))
+        ds_id = cur.lastrowid
+        table = f"ds_{ds_id}"
+        df.to_sql(table, con, index=False, chunksize=IMPORT_CHUNK_ROWS)
+        con.execute("UPDATE datasets SET table_name=?, n_rows=?, columns=? WHERE id=?",
+                    (table, len(df), json.dumps([str(c) for c in df.columns]), ds_id))
+    return get_dataset(ws, ds_id)
+
+
+def replace_frame(ws: Workspace, ds_id: int, df: pd.DataFrame) -> dict:
+    """Sustituye el contenido de un dataset existente (mismo id)."""
+    ds = get_dataset(ws, ds_id)
+    with ws.db() as con:
+        con.execute(f"DROP TABLE IF EXISTS {q(ds['table_name'])}")
+        df.to_sql(ds["table_name"], con, index=False, chunksize=IMPORT_CHUNK_ROWS)
+        con.execute("UPDATE datasets SET n_rows=?, columns=? WHERE id=?",
+                    (len(df), json.dumps([str(c) for c in df.columns]), ds_id))
+    return get_dataset(ws, ds_id)
+
+
 def list_datasets(ws: Workspace) -> list[dict]:
     with ws.db() as con:
         rows = con.execute("SELECT * FROM datasets ORDER BY id DESC").fetchall()

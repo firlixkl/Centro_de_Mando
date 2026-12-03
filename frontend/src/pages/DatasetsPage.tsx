@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Badge, Button, Card, FileInput, Group, Pagination, Select, Stack, Table, Text, TextInput, Title,
 } from '@mantine/core';
-import { IconPlus, IconTrash, IconUpload } from '@tabler/icons-react';
+import { IconPlus, IconSparkles, IconTrash, IconUpload } from '@tabler/icons-react';
 import { api, type Dataset, type RowsPage } from '../api';
 import { useI18n } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
 import RowEditor from '../components/RowEditor';
+import CleanDrawer from '../components/CleanDrawer';
 
 const PAGE_SIZE = 50;
 
@@ -21,6 +22,7 @@ export default function DatasetsPage() {
   const [name, setName] = useState('');
   const [uploading, setUploading] = useState(false);
   const [editing, setEditing] = useState<RowsPage['rows'][number] | 'new' | null>(null);
+  const [cleaning, setCleaning] = useState(false);
 
   const fail = useCallback((e: unknown) => {
     notifyError(t('common.error'), errorText(e));
@@ -118,6 +120,9 @@ export default function DatasetsPage() {
                 )}
               </Group>
               <Group>
+                <Button leftSection={<IconSparkles size={16} />} onClick={() => setCleaning(true)}>
+                  {t('clean.button')}
+                </Button>
                 <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
                   {t('data.addRow')}
                 </Button>
@@ -160,6 +165,18 @@ export default function DatasetsPage() {
           </Stack>
         </Card>
       )}
+
+      <CleanDrawer
+        dataset={current ?? null}
+        opened={cleaning}
+        onClose={() => setCleaning(false)}
+        onDone={async (ds) => {
+          await loadList();
+          setSelected(ds.id);
+          setPage(1);
+          await loadRows();
+        }}
+      />
 
       {current && (
         <RowEditor

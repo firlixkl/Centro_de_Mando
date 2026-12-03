@@ -12,6 +12,18 @@ import ModelExplanation from '../components/ModelExplanation';
 import ModelInsights from '../components/ModelInsights';
 import MetricsView, { classText } from '../components/MetricsView';
 
+// Cada desplegable con su propio recuadro más oscuro, de lado a lado hasta la
+// flecha, para que se vea que se puede pulsar.
+const ACCORDION_STYLES = {
+  item: {
+    backgroundColor: 'var(--mantine-color-body)',
+    border: '1px solid var(--mantine-color-default-border)',
+    borderRadius: 'var(--mantine-radius-md)',
+  },
+  control: { borderRadius: 'var(--mantine-radius-md)' },
+  label: { fontWeight: 500 },
+};
+
 function Tester({ model }: { model: Model }) {
   const { t, errorText } = useI18n();
   const [values, setValues] = useState<Record<string, string>>({});
@@ -208,7 +220,7 @@ export default function ModelsPage() {
               <Stack gap="sm" mt="md">
                 <MetricsView task={m.task} metrics={m.metrics} labelNames={m.label_names} />
                 {/* multiple: cada panel se abre y se cierra por separado */}
-                <Accordion variant="separated" multiple>
+                <Accordion variant="separated" multiple styles={ACCORDION_STYLES}>
                   <Accordion.Item value="test">
                     <Accordion.Control>{t('models.test')}</Accordion.Control>
                     <Accordion.Panel><Tester model={m} /></Accordion.Panel>

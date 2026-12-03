@@ -197,6 +197,49 @@ export interface TrainBody {
   advanced?: Advanced;
 }
 
+export interface QualityColumn {
+  name: string;
+  kind: Kind;
+  missing: number;
+  empty_strings: number;
+  whitespace: number;
+  n_unique: number;
+  numeric: boolean;
+  mostly_numeric?: boolean;
+  non_numeric_examples?: string[];
+}
+
+export interface Quality {
+  rows: number;
+  exact_duplicates: number;
+  empty_rows: number;
+  columns: QualityColumn[];
+  target: string | null;
+  conflicting_rows?: number;
+  conflicting_groups?: number;
+  input_duplicates?: number;
+  conflict_examples?: Record<string, unknown>[];
+}
+
+export type FillAction = 'keep' | 'drop_rows' | 'value' | 'mean' | 'median' | 'mode';
+
+export interface CleanOps {
+  trim_whitespace?: boolean;
+  drop_empty_rows?: boolean;
+  drop_exact_duplicates?: boolean;
+  conflicts?: { target: string; action: 'drop_all' | 'keep_majority' } | null;
+  columns?: Record<string, { drop?: boolean; cast?: 'keep' | 'number' | 'text'; fill?: FillAction; value?: string }>;
+}
+
+export interface CleanResult {
+  rows_before: number;
+  rows_after: number;
+  columns_after: string[];
+  steps: { code: string; params: Record<string, unknown> }[];
+  preview: Record<string, unknown>[];
+  dataset?: Dataset;
+}
+
 /** Error con el código estable que devuelve el backend (se traduce en la UI). */
 export class ApiError extends Error {
   constructor(public code: string, message: string) {
@@ -242,6 +285,10 @@ export const api = {
     request<RowsPage>(`/datasets/${id}/rows?offset=${offset}&limit=${limit}`),
   profile: (id: number) =>
     request<{ columns: ColumnProfile[]; sample_rows: number }>(`/datasets/${id}/profile`),
+  quality: (id: number, target?: string | null) =>
+    request<Quality>(`/datasets/${id}/quality${target ? `?target=${encodeURIComponent(target)}` : ''}`),
+  clean: (id: number, ops: CleanOps, dryRun: boolean, mode: 'new' | 'replace', name?: string) =>
+    request<CleanResult>(`/datasets/${id}/clean`, json('POST', { ops, dry_run: dryRun, mode, name })),
   addRow: (id: number, values: Record<string, unknown>) =>
     request<{ rowid: number }>(`/datasets/${id}/rows`, json('POST', { values })),
   updateRow: (id: number, rowid: number, values: Record<string, unknown>) =>

@@ -78,6 +78,16 @@ los modelos clásicos de scikit-learn no tienen épocas:
 | Random forest | número de árboles | no; «árboles por paso» y «fracción de filas por árbol» |
 | Árbol de decisión | filas usadas | no |
 
+## Limpiar datos
+
+En Datos, el botón **Limpiar datos** (`core/cleaning.py`) muestra los problemas
+del dataset y deja elegir qué arreglar: espacios sobrantes, filas vacías,
+duplicados exactos, contradicciones (mismas entradas con distinta etiqueta:
+quitarlas todas o quedarse con la mayoritaria) y, por columna, convertir a
+número o texto, rellenar vacíos (valor fijo, media, mediana, más frecuente),
+quitar las filas con vacíos o quitar la columna. Siempre hay vista previa, y
+por defecto se guarda como dataset nuevo sin tocar el original.
+
 ## Aprendizaje del modelo
 
 Tras entrenar, el paso 4 de Entrenar (y el panel del mismo nombre en Modelos)
