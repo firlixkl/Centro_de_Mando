@@ -1,13 +1,14 @@
 // Modelos: lista de modelos guardados, métricas, curva, nombres de clases, probar y borrar.
 import { useEffect, useState } from 'react';
 import {
-  Accordion, Badge, Button, Card, Code, Group, Progress, SimpleGrid, Stack, Text, TextInput, Textarea, Title,
+  Accordion, Badge, Button, Card, Group, Progress, SimpleGrid, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { IconDeviceFloppy, IconTrash, IconWand } from '@tabler/icons-react';
-import { api, type Algorithm, type Model, type Prediction } from '../api';
+import { api, type Algorithm, type Model, type Param, type Prediction } from '../api';
 import { useI18n } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
 import LearningCurve from '../components/LearningCurve';
+import ModelExplanation from '../components/ModelExplanation';
 import MetricsView, { classText } from '../components/MetricsView';
 
 function Tester({ model }: { model: Model }) {
@@ -115,10 +116,11 @@ export default function ModelsPage() {
   const { t, loc, errorText } = useI18n();
   const [models, setModels] = useState<Model[]>([]);
   const [algorithms, setAlgorithms] = useState<Algorithm[]>([]);
+  const [generalParams, setGeneralParams] = useState<Param[]>([]);
 
   const load = () =>
-    Promise.all([api.models(), api.algorithms()])
-      .then(([m, a]) => { setModels(m); setAlgorithms(a); })
+    Promise.all([api.models(), api.algorithms(), api.trainingOptions()])
+      .then(([m, a, g]) => { setModels(m); setAlgorithms(a); setGeneralParams(g); })
       .catch((e) => notifyError(t('common.error'), errorText(e)));
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,7 +188,8 @@ export default function ModelsPage() {
               <Accordion.Item value="params">
                 <Accordion.Control>{t('models.params')}</Accordion.Control>
                 <Accordion.Panel>
-                  <Code block>{JSON.stringify({ params: m.params, advanced: m.advanced, features: m.features }, null, 2)}</Code>
+                  <ModelExplanation model={m} generalParams={generalParams}
+                    algorithm={algorithms.find((a) => a.key === m.algorithm)} />
                 </Accordion.Panel>
               </Accordion.Item>
             </Accordion>

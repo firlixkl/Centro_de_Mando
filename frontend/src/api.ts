@@ -40,6 +40,9 @@ export interface Param {
   max: number | null;
   choices: string[] | null;
   nullable: boolean;
+  group: string;
+  show_if: Record<string, unknown> | null;
+  choice_labels: Record<string, Localized> | null;
 }
 
 export interface Algorithm {
@@ -110,6 +113,7 @@ export interface Metrics {
   train_rows: number;
   test_rows: number;
   fit_seconds: number;
+  test_size?: number;
 }
 
 export interface Model {

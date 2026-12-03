@@ -85,6 +85,14 @@ En Modelos → «Nombres de las clases» puedes decir que `1` = «ataque» y
 de confusión. Solo existe en modelos de **clasificación**: un modelo de
 regresión devuelve un número continuo (p. ej. 0,68), no una clase.
 
+## Comparar modelos
+
+La sección **Comparar** pone varios modelos lado a lado: métricas con el mejor
+valor marcado, avisos de si la comparación es justa (mismo dataset, objetivo
+y filas de evaluación), una prueba común con la misma entrada y sus curvas.
+Para que dos modelos se evalúen con las mismas filas, usa el mismo dataset,
+el mismo % de evaluación y la misma semilla.
+
 ## Añadir un modelo nuevo
 
 En `backend/core/models/builtin.py`, copia una clase y cámbiala:
@@ -106,7 +114,8 @@ class KNNSpec(ModelSpec):
 ```
 
 La interfaz lo muestra sola, con su formulario de parámetros. Si además
-defines `advanced_params`, aparecen en el modo avanzado; y si sobrescribes
+defines `advanced_params`, aparecen en el modo avanzado (con `group` eliges el
+bloque y con `show_if` cuándo se muestran); y si sobrescribes
 `fit()` puedes darle una curva propia (ver `curves.py`). Sin `fit()`, usa la
 curva por cantidad de datos.
 

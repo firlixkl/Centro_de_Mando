@@ -1,8 +1,8 @@
 // Entrenar: dataset -> objetivo y tipo de problema -> columnas -> algoritmo y parámetros.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Badge, Button, Card, Checkbox, Collapse, Group, Progress, SegmentedControl, Select,
-  SimpleGrid, Slider, Stack, Switch, Table, Text, TextInput, Title,
+  Alert, Badge, Box, Button, Card, Checkbox, Collapse, Divider, Group, Paper, Progress,
+  SegmentedControl, Select, SimpleGrid, Slider, Stack, Switch, Table, Text, TextInput, Title,
 } from '@mantine/core';
 import { IconAlertTriangle, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
 import {
@@ -14,7 +14,7 @@ import { notifyError, notifyOk } from '../notify';
 import AdvancedPanel from '../components/AdvancedPanel';
 import LearningCurve from '../components/LearningCurve';
 import MetricsView from '../components/MetricsView';
-import ParamField from '../components/ParamField';
+import ParamGroups from '../components/ParamGroups';
 
 const KINDS: Kind[] = ['numeric', 'categorical', 'text'];
 const POLL_MS = 400;
@@ -263,48 +263,58 @@ export default function TrainPage() {
         <Card withBorder>
           <Stack gap="sm">
             <Title order={5}>{t('train.step3')}</Title>
-            <Select
-              label={t('train.algorithm')}
-              w={300}
-              value={algoKey}
-              allowDeselect={false}
-              onChange={setAlgoKey}
-              data={usable.map((a) => ({ value: a.key, label: loc(a.label) }))}
-            />
-            {algo && <Text size="sm" c="dimmed">{loc(algo.description)}</Text>}
-            <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
-              {algo?.params.map((p) => (
-                <ParamField key={p.name} param={p} value={params[p.name]}
-                  onChange={(v) => setParams((s) => ({ ...s, [p.name]: v }))} />
-              ))}
-            </SimpleGrid>
-            <Stack gap={4} maw={420}>
-              <Text size="sm" fw={500}>{t('train.testSize')}: {testPct} %</Text>
-              <Slider value={testPct} onChange={setTestPct} min={5} max={50} step={5} label={(v) => `${v} %`} />
-            </Stack>
-            <TextInput label={t('train.modelName')} w={300} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            <Group align="end" gap="md" wrap="nowrap">
+              <Select
+                label={t('train.algorithm')}
+                w={300}
+                style={{ flexShrink: 0 }}
+                value={algoKey}
+                allowDeselect={false}
+                onChange={setAlgoKey}
+                data={usable.map((a) => ({ value: a.key, label: loc(a.label) }))}
+              />
+              {algo && <Text size="sm" c="dimmed" pb={8}>{loc(algo.description)}</Text>}
+            </Group>
 
-            <Switch
-              mt="xs"
-              label={t('train.advanced')}
-              description={t('train.advancedHint')}
-              checked={advOn}
-              onChange={(e) => toggleAdvanced(e.currentTarget.checked)}
-            />
-            <Collapse expanded={advOn}>
-              <Card withBorder bg="var(--mantine-color-default-hover)">
-                <AdvancedPanel
-                  modelParams={algo?.advanced_params ?? []}
-                  modelValues={modelAdv}
-                  onModelChange={setModelAdv}
-                  generalParams={generalParams}
-                  generalValues={general}
-                  onGeneralChange={setGeneral}
-                  currentConfig={currentConfig}
-                  onLoadPreset={loadPreset}
+            {algo && algo.params.length > 0 && (
+              <ParamGroups plain params={algo.params} values={params} onChange={setParams} />
+            )}
+
+            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+              <Stack gap={6}>
+                <Text size="sm" fw={500}>{t('train.testSize')}: {testPct} %</Text>
+                <Slider value={testPct} onChange={setTestPct} min={5} max={50} step={5} label={(v) => `${v} %`} mt={8} />
+              </Stack>
+              <TextInput label={t('train.modelName')} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            </SimpleGrid>
+
+            {/* Modo avanzado: todo dentro de un mismo marco para que se vea qué le pertenece */}
+            <Paper withBorder radius="md" mt="xs"
+              bg={advOn ? 'var(--mantine-color-default-hover)' : undefined}>
+              <Group p="sm" justify="space-between" wrap="nowrap">
+                <Switch
+                  label={<Text fw={600} size="sm">{t('train.advanced')}</Text>}
+                  description={t('train.advancedHint')}
+                  checked={advOn}
+                  onChange={(e) => toggleAdvanced(e.currentTarget.checked)}
                 />
-              </Card>
-            </Collapse>
+              </Group>
+              <Collapse expanded={advOn}>
+                <Divider />
+                <Box p="md">
+                  <AdvancedPanel
+                    modelParams={algo?.advanced_params ?? []}
+                    modelValues={modelAdv}
+                    onModelChange={setModelAdv}
+                    generalParams={generalParams}
+                    generalValues={general}
+                    onGeneralChange={setGeneral}
+                    currentConfig={currentConfig}
+                    onLoadPreset={loadPreset}
+                  />
+                </Box>
+              </Collapse>
+            </Paper>
 
             <Group>
               <Button leftSection={<IconPlayerPlay size={16} />} onClick={submit} loading={training}

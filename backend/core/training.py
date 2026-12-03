@@ -26,38 +26,37 @@ MIN_ROWS = 5
 
 # Opciones avanzadas comunes a todos los modelos: datos, curva y preprocesado.
 GENERAL_ADVANCED = [
-    Param("random_state", "int", 42, min=0, max=2**31 - 1,
+    Param("random_state", "int", 42, group="data", min=0, max=2**31 - 1,
           label={"es": "Semilla aleatoria", "en": "Random seed"},
           help={"es": "Misma semilla = mismo resultado al repetir.",
                 "en": "Same seed = same result when repeated."}),
-    Param("stratify", "bool", True,
+    Param("stratify", "bool", True, group="data",
           label={"es": "Estratificar la separación", "en": "Stratified split"},
           help={"es": "Mantiene la proporción de clases en entrenamiento y evaluación.",
                 "en": "Keeps class proportions in train and evaluation."}),
-    Param("max_rows", "int", None, nullable=True, min=10, max=1_000_000_000,
+    Param("max_rows", "int", None, group="data", nullable=True, min=10, max=1_000_000_000,
           label={"es": "Máximo de filas a usar", "en": "Max rows to use"},
           help={"es": "Vacío = todas. Útil para probar rápido con datasets grandes.",
                 "en": "Empty = all. Handy for quick tries on large datasets."}),
-    Param("curve_points", "int", 6, min=2, max=30,
-          label={"es": "Puntos de la curva por cantidad de datos",
-                 "en": "Points in the data-size curve"},
-          help={"es": "Más puntos = curva más detallada pero entrenamiento más lento.",
-                "en": "More points = finer curve but slower training."}),
-    Param("scale_numeric", "bool", True,
+    Param("curve_points", "int", 6, group="curve", min=2, max=30,
+          label={"es": "Puntos de la curva", "en": "Curve points"},
+          help={"es": "Solo en modelos sin épocas ni árboles (curva por cantidad de datos). Más puntos = más detalle pero más lento.",
+                "en": "Only for models without epochs or trees (data-size curve). More points = finer but slower."}),
+    Param("scale_numeric", "bool", True, group="columns",
           label={"es": "Estandarizar columnas numéricas", "en": "Standardize numeric columns"}),
-    Param("onehot_min_frequency", "int", None, nullable=True, min=1, max=1_000_000,
+    Param("onehot_min_frequency", "int", None, group="columns", nullable=True, min=1, max=1_000_000,
           label={"es": "Frecuencia mínima de una categoría", "en": "Min category frequency"},
           help={"es": "Las categorías más raras se agrupan. Vacío = no agrupar.",
                 "en": "Rarer categories are grouped. Empty = no grouping."}),
-    Param("tfidf_max_features", "int", 20_000, min=10, max=1_000_000,
-          label={"es": "Texto: vocabulario máximo", "en": "Text: max vocabulary"}),
-    Param("ngram_max", "int", 2, min=1, max=4,
-          label={"es": "Texto: n-gramas hasta", "en": "Text: n-grams up to"},
+    Param("tfidf_max_features", "int", 20_000, group="text", min=10, max=1_000_000,
+          label={"es": "Vocabulario máximo", "en": "Max vocabulary"}),
+    Param("ngram_max", "int", 2, group="text", min=1, max=4,
+          label={"es": "N-gramas hasta", "en": "N-grams up to"},
           help={"es": "1 = palabras sueltas, 2 = también parejas de palabras...",
                 "en": "1 = single words, 2 = also word pairs..."}),
-    Param("tfidf_min_df", "int", 1, min=1, max=1_000_000,
-          label={"es": "Texto: apariciones mínimas de una palabra",
-                 "en": "Text: min occurrences of a word"}),
+    Param("tfidf_min_df", "int", 1, group="text", min=1, max=1_000_000,
+          label={"es": "Apariciones mínimas de una palabra",
+                 "en": "Min occurrences of a word"}),
 ]
 PREPROCESS_KEYS = ("scale_numeric", "onehot_min_frequency", "tfidf_max_features",
                    "ngram_max", "tfidf_min_df")
@@ -184,7 +183,8 @@ def train(ws: Workspace, req: TrainRequest,
         m["classes"] = [str(c) for c in estimator.classes_]
     else:
         m = _regression_metrics(y_te, y_pred)
-    m.update(train_rows=len(X_tr), test_rows=len(X_te), fit_seconds=round(fit_seconds, 3))
+    m.update(train_rows=len(X_tr), test_rows=len(X_te), fit_seconds=round(fit_seconds, 3),
+             test_size=req.test_size)
 
     name = req.name or f"{spec.label.get('en', spec.key)} · {req.target}"
     advanced = {"general": general, "model": model_adv}

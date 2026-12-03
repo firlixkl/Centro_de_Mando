@@ -21,6 +21,9 @@ class Param:
     max: float | None = None
     choices: list[str] | None = None
     nullable: bool = False                 # vacío = None (p. ej. "sin límite")
+    group: str = "main"                    # bloque en el que se muestra en la interfaz
+    show_if: dict[str, Any] | None = None  # solo visible si otro parámetro vale esto
+    choice_labels: dict[str, dict[str, str]] | None = None  # texto legible de cada opción
 
     def coerce(self, raw: Any) -> Any:
         if raw is None or raw == "":

@@ -30,7 +30,11 @@ MIN_SAMPLES_LEAF = Param(
     label={"es": "Mínimo de muestras por hoja", "en": "Min samples per leaf"},
 )
 MAX_FEATURES = Param(
-    "max_features", "choice", "default", choices=["default", "sqrt", "log2", "all"],
+    "max_features", "choice", "default", group="tree", choices=["default", "sqrt", "log2", "all"],
+    choice_labels={"default": {"es": "Por defecto", "en": "Default"},
+                   "sqrt": {"es": "Raíz cuadrada del total", "en": "Square root of total"},
+                   "log2": {"es": "Logaritmo en base 2 del total", "en": "Log2 of total"},
+                   "all": {"es": "Todas", "en": "All"}},
     label={"es": "Variables probadas por corte", "en": "Features tried per split"},
     help={"es": "Menos variables = árboles más distintos entre sí.",
           "en": "Fewer features = more diverse trees."},
@@ -44,27 +48,32 @@ def _max_features(value):
 def sgd_params(default_schedule: str) -> list[Param]:
     """Parámetros del modo 'por lotes' (descenso de gradiente estocástico)."""
     return [
-        Param("mode", "choice", "classic", choices=["classic", "sgd"],
+        Param("mode", "choice", "classic", choices=["classic", "sgd"], group="mode",
+              choice_labels={"classic": {"es": "Clásico (de una vez)", "en": "Classic (one shot)"},
+                             "sgd": {"es": "Por lotes y épocas (SGD)", "en": "Mini-batches and epochs (SGD)"}},
               label={"es": "Modo de entrenamiento", "en": "Training mode"},
               help={"es": "classic: solución exacta de una vez. sgd: por lotes y "
                           "épocas (aquí aplican lote, épocas y tasa).",
                     "en": "classic: exact one-shot solution. sgd: mini-batches and "
                           "epochs (batch, epochs and rate apply)."}),
-        Param("epochs", "int", 20, min=1, max=1000,
-              label={"es": "Épocas (sgd)", "en": "Epochs (sgd)"},
+        Param("epochs", "int", 20, group="sgd", show_if={"mode": "sgd"}, min=1, max=1000,
+              label={"es": "Épocas", "en": "Epochs"},
               help={"es": "Pasadas completas por los datos.", "en": "Full passes over the data."}),
-        Param("batch_size", "int", 256, min=1, max=1_000_000,
-              label={"es": "Tamaño de lote (sgd)", "en": "Batch size (sgd)"},
+        Param("batch_size", "int", 256, group="sgd", show_if={"mode": "sgd"}, min=1, max=1_000_000,
+              label={"es": "Tamaño de lote", "en": "Batch size"},
               help={"es": "Filas que ve el modelo en cada actualización.",
                     "en": "Rows seen per update."}),
-        Param("learning_rate", "choice", default_schedule,
+        Param("learning_rate", "choice", default_schedule, group="sgd", show_if={"mode": "sgd"},
               choices=["optimal", "constant", "invscaling"],
-              label={"es": "Tasa de aprendizaje (sgd)", "en": "Learning-rate schedule (sgd)"}),
-        Param("eta0", "float", 0.01, min=1e-6, max=10,
-              label={"es": "Tasa inicial η0 (sgd)", "en": "Initial rate η0 (sgd)"},
+              choice_labels={"optimal": {"es": "Óptima (automática)", "en": "Optimal (automatic)"},
+                             "constant": {"es": "Constante (η0)", "en": "Constant (η0)"},
+                             "invscaling": {"es": "Decreciente desde η0", "en": "Decreasing from η0"}},
+              label={"es": "Tasa de aprendizaje", "en": "Learning-rate schedule"}),
+        Param("eta0", "float", 0.01, group="sgd", show_if={"mode": "sgd"}, min=1e-6, max=10,
+              label={"es": "Tasa inicial η0", "en": "Initial rate η0"},
               help={"es": "No se usa con 'optimal'.", "en": "Unused with 'optimal'."}),
-        Param("patience", "int", 0, min=0, max=1000,
-              label={"es": "Parada temprana: paciencia (sgd)", "en": "Early stopping patience (sgd)"},
+        Param("patience", "int", 0, group="sgd", show_if={"mode": "sgd"}, min=0, max=1000,
+              label={"es": "Parada temprana: paciencia", "en": "Early stopping patience"},
               help={"es": "Épocas sin mejorar antes de parar. 0 = desactivada.",
                     "en": "Epochs without improvement before stopping. 0 = off."}),
     ]
@@ -87,13 +96,15 @@ class LogisticRegressionSpec(ModelSpec):
         Param("max_iter", "int", 1000, min=10, max=100_000,
               label={"es": "Iteraciones máximas", "en": "Max iterations"}),
         Param("class_weight", "choice", "none", choices=["none", "balanced"],
+              choice_labels={"none": {"es": "Igual para todas", "en": "Equal"},
+                             "balanced": {"es": "Equilibrado", "en": "Balanced"}},
               label={"es": "Peso de clases", "en": "Class weight"},
               help={"es": "'balanced' ayuda si hay clases minoritarias.",
                     "en": "'balanced' helps with minority classes."}),
     ]
     advanced_params = [
-        Param("solver", "choice", "lbfgs", choices=["lbfgs", "liblinear", "saga"],
-              label={"es": "Algoritmo de optimización (classic)", "en": "Solver (classic)"}),
+        Param("solver", "choice", "lbfgs", group="classic", show_if={"mode": "classic"}, choices=["lbfgs", "liblinear", "saga"],
+              label={"es": "Algoritmo de optimización", "en": "Solver"}),
         *sgd_params("optimal"),
     ]
 
@@ -130,8 +141,8 @@ class LinearRegressionSpec(ModelSpec):
     ]
     advanced_params = [
         *sgd_params("invscaling"),
-        Param("alpha", "float", 0.0001, min=0, max=100,
-              label={"es": "Regularización L2 α (sgd)", "en": "L2 regularization α (sgd)"}),
+        Param("alpha", "float", 0.0001, group="sgd", show_if={"mode": "sgd"}, min=0, max=100,
+              label={"es": "Regularización L2 α", "en": "L2 regularization α"}),
     ]
 
     def build(self, task, p, adv):
@@ -159,9 +170,11 @@ class DecisionTreeSpec(ModelSpec):
     tasks = ("classification", "regression")
     params = [MAX_DEPTH, MIN_SAMPLES_LEAF]
     advanced_params = [
-        Param("splitter", "choice", "best", choices=["best", "random"],
+        Param("splitter", "choice", "best", group="tree",
+              choice_labels={"best": {"es": "El mejor corte", "en": "Best split"},
+                             "random": {"es": "Corte aleatorio", "en": "Random split"}}, choices=["best", "random"],
               label={"es": "Elección del corte", "en": "Split strategy"}),
-        Param("min_samples_split", "int", 2, min=2, max=10_000,
+        Param("min_samples_split", "int", 2, group="tree", min=2, max=10_000,
               label={"es": "Mínimo de muestras para dividir", "en": "Min samples to split"}),
         MAX_FEATURES,
     ]
@@ -191,16 +204,16 @@ class RandomForestSpec(ModelSpec):
         MIN_SAMPLES_LEAF,
     ]
     advanced_params = [
-        Param("trees_per_step", "int", 10, min=1, max=1000,
+        Param("trees_per_step", "int", 10, group="curve", min=1, max=1000,
               label={"es": "Árboles por paso de la curva", "en": "Trees per curve step"},
               help={"es": "Cada cuántos árboles se mide el progreso.",
                     "en": "How often progress is measured."}),
-        Param("max_samples", "float", None, nullable=True, min=0.01, max=1.0,
+        Param("max_samples", "float", None, group="tree", nullable=True, min=0.01, max=1.0,
               label={"es": "Fracción de filas por árbol", "en": "Row fraction per tree"},
               help={"es": "Vacío = todas (con reemplazo). Menos = más rápido y diverso.",
                     "en": "Empty = all (with replacement). Lower = faster, more diverse."}),
         MAX_FEATURES,
-        Param("n_jobs", "int", -1, min=-1, max=256,
+        Param("n_jobs", "int", -1, group="performance", min=-1, max=256,
               label={"es": "Núcleos de CPU", "en": "CPU cores"},
               help={"es": "-1 = todos.", "en": "-1 = all."}),
     ]

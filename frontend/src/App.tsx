@@ -5,19 +5,21 @@ import {
   useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconBrain, IconDatabase, IconMoon, IconSun, IconTargetArrow } from '@tabler/icons-react';
+import { IconBrain, IconDatabase, IconMoon, IconScale, IconSun, IconTargetArrow } from '@tabler/icons-react';
 import { useI18n, type I18nKey } from './i18n';
 import type { Lang } from './api';
 import DatasetsPage from './pages/DatasetsPage';
 import TrainPage from './pages/TrainPage';
 import ModelsPage from './pages/ModelsPage';
+import ComparePage from './pages/ComparePage';
 
-type Page = 'data' | 'train' | 'models';
+type Page = 'data' | 'train' | 'models' | 'compare';
 
 const PAGES: { key: Page; label: I18nKey; icon: typeof IconDatabase }[] = [
   { key: 'data', label: 'nav.data', icon: IconDatabase },
   { key: 'train', label: 'nav.train', icon: IconTargetArrow },
   { key: 'models', label: 'nav.models', icon: IconBrain },
+  { key: 'compare', label: 'nav.compare', icon: IconScale },
 ];
 
 export default function App() {
@@ -84,6 +86,7 @@ export default function App() {
         {page === 'data' && <DatasetsPage />}
         {page === 'train' && <TrainPage />}
         {page === 'models' && <ModelsPage />}
+        {page === 'compare' && <ComparePage />}
       </AppShell.Main>
     </AppShell>
   );
