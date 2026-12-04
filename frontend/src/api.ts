@@ -92,6 +92,9 @@ export interface PresetConfig {
   params: Record<string, unknown>;
   advanced: Advanced;
   test_size: number;
+  metric?: MetricKey;
+  cv_folds?: number;
+  fixed_test?: boolean;
 }
 
 export interface Preset {
@@ -114,6 +117,66 @@ export interface Metrics {
   test_rows: number;
   fit_seconds: number;
   test_size?: number;
+  balanced_accuracy?: number;
+  primary?: MetricKey;
+  split?: 'fixed' | 'random';
+  cv?: CvResult;
+}
+
+export type MetricKey =
+  | 'f1_macro' | 'accuracy' | 'balanced_accuracy' | 'precision_macro' | 'recall_macro'
+  | 'r2' | 'mae' | 'rmse';
+
+export const CLASSIFICATION_METRICS: MetricKey[] = [
+  'f1_macro', 'accuracy', 'balanced_accuracy', 'precision_macro', 'recall_macro',
+];
+export const REGRESSION_METRICS: MetricKey[] = ['r2', 'mae', 'rmse'];
+export const LOWER_IS_BETTER: MetricKey[] = ['mae', 'rmse'];
+export const defaultMetric = (task: Task): MetricKey => (task === 'classification' ? 'f1_macro' : 'r2');
+export const isPercentMetric = (m: MetricKey) => !['r2', 'mae', 'rmse'].includes(m);
+
+export interface CvResult {
+  folds: number;
+  metrics: Record<string, { mean: number; std: number; values: number[] }>;
+}
+
+export interface Threshold {
+  positive: string;
+  threshold: number;
+}
+
+export interface ThresholdPoint {
+  t: number;
+  tp: number;
+  fp: number;
+  fn: number;
+  tn: number;
+}
+
+export interface ThresholdInfo {
+  positive: string;
+  negative: string;
+  points: ThresholdPoint[];
+  auc: number | null;
+  current: Threshold | null;
+}
+
+export interface Evaluation {
+  id: number;
+  model_id: number;
+  dataset_id: number;
+  dataset_name: string;
+  metrics: Metrics & { rows: number; dropped: number; threshold: number | null };
+  created_at: string;
+}
+
+export interface Group {
+  id: number;
+  name: string;
+  goal: string;
+  metric: MetricKey | null;
+  created_at: string;
+  model_ids: number[];
 }
 
 export interface Feature {
@@ -177,6 +240,8 @@ export interface Model {
   history: History | null;
   label_names: Record<string, string>;
   insights: Insights | null;
+  threshold: Threshold | null;
+  request: Record<string, unknown> | null;
 }
 
 export interface Prediction {
@@ -195,6 +260,10 @@ export interface TrainBody {
   test_size: number;
   name?: string;
   advanced?: Advanced;
+  metric?: MetricKey;
+  cv_folds?: number;
+  fixed_test?: boolean;
+  group_id?: number | null;
 }
 
 export interface QualityColumn {
@@ -312,4 +381,23 @@ export const api = {
   deleteModel: (id: number) => request(`/models/${id}`, { method: 'DELETE' }),
   predict: (id: number, rows: Record<string, unknown>[]) =>
     request<{ results: Prediction[] }>(`/models/${id}/predict`, json('POST', { rows })),
+  threshold: (id: number, positive?: string) =>
+    request<ThresholdInfo>(`/models/${id}/threshold${positive ? `?positive=${encodeURIComponent(positive)}` : ''}`),
+  setThreshold: (id: number, positive: string | null, threshold: number | null) =>
+    request<Model>(`/models/${id}/threshold`, json('PUT', { positive, threshold })),
+  evaluations: (id: number) => request<Evaluation[]>(`/models/${id}/evaluations`),
+  evaluate: (id: number, datasetId: number) =>
+    request<Evaluation>(`/models/${id}/evaluations`, json('POST', { dataset_id: datasetId })),
+  retrain: (id: number) => request<Job>(`/models/${id}/retrain`, { method: 'POST' }),
+
+  groups: () => request<Group[]>('/groups'),
+  createGroup: (name: string, goal: string, metric: MetricKey | null) =>
+    request<Group>('/groups', json('POST', { name, goal, metric })),
+  updateGroup: (id: number, name: string, goal: string, metric: MetricKey | null) =>
+    request<Group>(`/groups/${id}`, json('PUT', { name, goal, metric })),
+  deleteGroup: (id: number) => request(`/groups/${id}`, { method: 'DELETE' }),
+  addToGroup: (id: number, modelIds: number[]) =>
+    request<Group>(`/groups/${id}/models`, json('POST', { model_ids: modelIds })),
+  removeFromGroup: (id: number, modelId: number) =>
+    request<Group>(`/groups/${id}/models/${modelId}`, { method: 'DELETE' }),
 };

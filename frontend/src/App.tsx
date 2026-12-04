@@ -5,20 +5,22 @@ import {
   useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconBrain, IconDatabase, IconMoon, IconScale, IconSun, IconTargetArrow } from '@tabler/icons-react';
+import { IconBrain, IconDatabase, IconFolders, IconMoon, IconScale, IconSun, IconTargetArrow } from '@tabler/icons-react';
 import { useI18n, type I18nKey } from './i18n';
 import type { Lang } from './api';
 import DatasetsPage from './pages/DatasetsPage';
 import TrainPage from './pages/TrainPage';
 import ModelsPage from './pages/ModelsPage';
 import ComparePage from './pages/ComparePage';
+import GroupsPage from './pages/GroupsPage';
 
-type Page = 'data' | 'train' | 'models' | 'compare';
+type Page = 'data' | 'train' | 'models' | 'groups' | 'compare';
 
 const PAGES: { key: Page; label: I18nKey; icon: typeof IconDatabase }[] = [
   { key: 'data', label: 'nav.data', icon: IconDatabase },
   { key: 'train', label: 'nav.train', icon: IconTargetArrow },
   { key: 'models', label: 'nav.models', icon: IconBrain },
+  { key: 'groups', label: 'nav.groups', icon: IconFolders },
   { key: 'compare', label: 'nav.compare', icon: IconScale },
 ];
 
@@ -86,6 +88,12 @@ export default function App() {
         {page === 'data' && <DatasetsPage />}
         {page === 'train' && <TrainPage />}
         {page === 'models' && <ModelsPage />}
+        {page === 'groups' && (
+          <GroupsPage onCompare={(ids) => {
+            localStorage.setItem('compare', JSON.stringify(ids.map(String)));
+            go('compare');
+          }} />
+        )}
         {page === 'compare' && <ComparePage />}
       </AppShell.Main>
     </AppShell>

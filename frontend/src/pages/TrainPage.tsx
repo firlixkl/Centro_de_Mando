@@ -1,15 +1,18 @@
 // Entrenar: dataset -> objetivo y tipo de problema -> columnas -> algoritmo y parámetros.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Badge, Box, Button, Card, Checkbox, Collapse, Divider, Group, Paper, Progress,
+  Alert, Badge, Box, Button, Card, Checkbox, Collapse, Divider, Group, NumberInput, Paper, Progress,
   SegmentedControl, Select, SimpleGrid, Slider, Stack, Switch, Table, Text, TextInput, Title,
 } from '@mantine/core';
 import { IconAlertTriangle, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
 import {
-  api, ApiError, type Algorithm, type ColumnProfile, type Dataset, type Job, type Kind, type Model,
-  type Param, type PresetConfig, type Task,
+  api, ApiError, CLASSIFICATION_METRICS, REGRESSION_METRICS, defaultMetric, type Algorithm,
+  type ColumnProfile, type Dataset, type Group as ModelGroup, type Job, type Kind, type MetricKey,
+  type Model, type Param, type PresetConfig, type Task,
 } from '../api';
+import { watchJob } from '../jobs';
 import { useI18n } from '../i18n';
+import type { I18nKey } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
 import AdvancedPanel from '../components/AdvancedPanel';
 import LearningCurve from '../components/LearningCurve';
@@ -18,7 +21,6 @@ import ModelInsights from '../components/ModelInsights';
 import ParamGroups from '../components/ParamGroups';
 
 const KINDS: Kind[] = ['numeric', 'categorical', 'text'];
-const POLL_MS = 400;
 
 type Values = Record<string, unknown>;
 const defaults = (ps: Param[] = []): Values => Object.fromEntries(ps.map((p) => [p.name, p.default]));
@@ -44,16 +46,24 @@ export default function TrainPage() {
   const [general, setGeneral] = useState<Values>({});
   const [modelAdv, setModelAdv] = useState<Values>({});
   const pendingPreset = useRef<PresetConfig | null>(null);
+  // Cómo se mide: métrica principal, validación cruzada, examen fijo y grupo.
+  const [metric, setMetric] = useState<MetricKey>('f1_macro');
+  const [cvOn, setCvOn] = useState(() => localStorage.getItem('cv') === '1');
+  const [cvFolds, setCvFolds] = useState(5);
+  const [fixedTest, setFixedTest] = useState(true);
+  const [groups, setGroups] = useState<ModelGroup[]>([]);
+  const [groupId, setGroupId] = useState<string | null>(null);
   // Entrenamiento en segundo plano.
   const [job, setJob] = useState<Job | null>(null);
-  const timer = useRef<number | null>(null);
+  const stopWatch = useRef<(() => void) | null>(null);
   const training = job?.state === 'queued' || job?.state === 'running';
 
-  useEffect(() => () => { if (timer.current) window.clearInterval(timer.current); }, []);
+  useEffect(() => () => stopWatch.current?.(), []);
 
   useEffect(() => {
-    Promise.all([api.datasets(), api.algorithms(), api.trainingOptions()])
-      .then(([ds, al, gen]) => {
+    Promise.all([api.datasets(), api.algorithms(), api.trainingOptions(), api.groups()])
+      .then(([ds, al, gen, gr]) => {
+        setGroups(gr);
         setDatasets(ds);
         setAlgorithms(al);
         setGeneralParams(gen);
@@ -86,6 +96,13 @@ export default function TrainPage() {
     if (info) setTask(info.suggested_task);
   };
 
+  // La métrica tiene que corresponder a la tarea.
+  const metricChoices = task === 'classification' ? CLASSIFICATION_METRICS : REGRESSION_METRICS;
+  useEffect(() => {
+    if (!metricChoices.includes(metric)) setMetric(defaultMetric(task));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task]);
+
   const usable = useMemo(() => algorithms.filter((a) => a.tasks.includes(task)), [algorithms, task]);
   const algo = usable.find((a) => a.key === algoKey);
 
@@ -105,6 +122,9 @@ export default function TrainPage() {
   const loadPreset = (c: PresetConfig) => {
     setGeneral({ ...defaults(generalParams), ...(c.advanced?.general ?? {}) });
     if (c.test_size) setTestPct(Math.round(c.test_size * 100));
+    if (c.metric) setMetric(c.metric);
+    if (c.cv_folds != null) { setCvOn(c.cv_folds > 0); if (c.cv_folds > 0) setCvFolds(c.cv_folds); }
+    if (c.fixed_test != null) setFixedTest(c.fixed_test);
     if (c.algorithm === algoKey && c.task === task) {
       setParams({ ...defaults(algo?.params), ...c.params });
       setModelAdv({ ...defaults(algo?.advanced_params), ...(c.advanced?.model ?? {}) });
@@ -116,7 +136,15 @@ export default function TrainPage() {
   };
 
   const currentConfig = (): PresetConfig | null =>
-    algo ? { algorithm: algo.key, task, params, advanced: { general, model: modelAdv }, test_size: testPct / 100 } : null;
+    algo ? {
+      algorithm: algo.key, task, params, advanced: { general, model: modelAdv }, test_size: testPct / 100,
+      metric, cv_folds: cvOn ? cvFolds : 0, fixed_test: fixedTest,
+    } : null;
+
+  const toggleCv = (on: boolean) => {
+    localStorage.setItem('cv', on ? '1' : '0');
+    setCvOn(on);
+  };
 
   const toggleAdvanced = (on: boolean) => {
     localStorage.setItem('advanced', on ? '1' : '0');
@@ -127,27 +155,22 @@ export default function TrainPage() {
     profile.filter((c) => c.name !== target && selected[c.name]).map((c) => [c.name, kinds[c.name]]),
   ) as Record<string, Kind>;
 
-  const poll = (id: string) => {
-    timer.current = window.setInterval(async () => {
-      try {
-        const j = await api.job(id);
-        setJob(j);
-        if (j.state === 'queued' || j.state === 'running') return;
-        window.clearInterval(timer.current!);
-        if (j.state === 'done' && j.model_id != null) {
-          setResult(await api.model(j.model_id));
-          notifyOk(t('train.done'));
-        } else if (j.state === 'cancelled') {
-          notifyOk(t('train.cancelled'));
-        } else if (j.error) {
-          notifyError(t('common.error'), errorText(new ApiError(j.error.code, j.error.message)));
-        }
-      } catch (e) {
-        window.clearInterval(timer.current!);
-        notifyError(t('common.error'), errorText(e));
-        setJob(null);
+  const follow = (id: string) => {
+    const w = watchJob(id, setJob);
+    stopWatch.current = w.stop;
+    w.done.then(async (j) => {
+      if (j.state === 'done' && j.model_id != null) {
+        setResult(await api.model(j.model_id));
+        notifyOk(t('train.done'));
+      } else if (j.state === 'cancelled') {
+        notifyOk(t('train.cancelled'));
+      } else if (j.error) {
+        notifyError(t('common.error'), errorText(new ApiError(j.error.code, j.error.message)));
       }
-    }, POLL_MS);
+    }).catch((e) => {
+      notifyError(t('common.error'), errorText(e));
+      setJob(null);
+    });
   };
 
   const submit = async () => {
@@ -159,9 +182,11 @@ export default function TrainPage() {
         test_size: testPct / 100, name: name.trim() || undefined,
         // Sin modo avanzado se usan los valores por defecto del backend.
         advanced: advOn ? { general, model: modelAdv } : {},
+        metric, cv_folds: cvOn ? cvFolds : 0, fixed_test: fixedTest,
+        group_id: groupId ? Number(groupId) : null,
       });
       setJob(j);
-      poll(j.id);
+      follow(j.id);
     } catch (e) {
       notifyError(t('common.error'), errorText(e));
     }
@@ -281,13 +306,69 @@ export default function TrainPage() {
               <ParamGroups plain params={algo.params} values={params} onChange={setParams} />
             )}
 
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-              <Stack gap={6}>
-                <Text size="sm" fw={500}>{t('train.testSize')}: {testPct} %</Text>
-                <Slider value={testPct} onChange={setTestPct} min={5} max={50} step={5} label={(v) => `${v} %`} mt={8} />
-              </Stack>
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <TextInput label={t('train.modelName')} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+              <Select
+                label={t('train.group')}
+                placeholder={t('train.noGroup')}
+                clearable
+                value={groupId}
+                onChange={setGroupId}
+                data={groups.map((g) => ({ value: String(g.id), label: g.name }))}
+                nothingFoundMessage={t('train.noGroups')}
+              />
             </SimpleGrid>
+
+            {/* Cómo se mide el modelo: siempre a la vista, no es un detalle avanzado */}
+            <Paper withBorder radius="md" p="md">
+              <Stack gap="sm">
+                <div>
+                  <Text fw={600} size="sm">{t('train.evaluation')}</Text>
+                  <Text size="xs" c="dimmed">{t('train.evaluationHint')}</Text>
+                </div>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md">
+                  <Select
+                    label={t('train.metric')}
+                    description={t(`metricHelp.${metric}` as I18nKey)}
+                    value={metric}
+                    allowDeselect={false}
+                    onChange={(v) => v && setMetric(v as MetricKey)}
+                    data={metricChoices.map((m) => ({ value: m, label: t(`metrics.${m}` as I18nKey) }))}
+                  />
+                  <Stack gap={6}>
+                    <Text size="sm" fw={500}>{t('train.testSize')}: {testPct} %</Text>
+                    <Slider value={testPct} onChange={setTestPct} min={5} max={50} step={5} label={(v) => `${v} %`} mt={8} />
+                  </Stack>
+                  <Checkbox
+                    label={t('train.fixedTest')}
+                    description={t('train.fixedTestHint')}
+                    checked={fixedTest}
+                    onChange={(e) => setFixedTest(e.currentTarget.checked)}
+                  />
+                  <Group align="flex-start" gap="md" wrap="nowrap">
+                    <Switch
+                      label={t('train.cv')}
+                      description={t('train.cvHint')}
+                      checked={cvOn}
+                      onChange={(e) => toggleCv(e.currentTarget.checked)}
+                      style={{ flex: 1 }}
+                    />
+                    {cvOn && (
+                      <NumberInput
+                        aria-label={t('train.cvFolds')}
+                        w={110}
+                        size="xs"
+                        min={2}
+                        max={20}
+                        value={cvFolds}
+                        onChange={(v) => setCvFolds(typeof v === 'number' ? v : 5)}
+                        suffix={` ${t('train.cvFoldsSuffix')}`}
+                      />
+                    )}
+                  </Group>
+                </SimpleGrid>
+              </Stack>
+            </Paper>
 
             {/* Modo avanzado: todo dentro de un mismo marco para que se vea qué le pertenece */}
             <Paper withBorder radius="md" mt="xs"

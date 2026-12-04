@@ -7,7 +7,7 @@ probarlos y compararlos.
 Todo es **open source y gratuito**: no usa servicios externos ni APIs de pago, y
 los datos no salen de tu ordenador.
 
-> Estado: versión alfa (MVP ampliado). Probado en Linux. Debería funcionar en
+> Estado: versión beta. Probado en Linux. Debería funcionar en
 > macOS y Windows, pero aún no se ha probado ahí.
 
 ---
@@ -35,7 +35,8 @@ los datos no salen de tu ordenador.
 |---|---|
 | **Datos** | Subir CSV/TSV, verlos por páginas, editar, añadir o borrar filas y **limpiar datos** (duplicados, contradicciones, vacíos, tipos). |
 | **Entrenar** | Elegir objetivo, columnas y algoritmo, ajustar parámetros (con un **modo avanzado** opcional), entrenar en segundo plano con **curva de aprendizaje en vivo** y ver el análisis **«Aprendizaje del modelo»**. |
-| **Modelos** | Lista compacta y plegable con buscador. Para cada modelo: métricas, **probarlo**, entender cómo aprendió, **poner nombre a las clases** (p. ej. 1 = ataque) y ver sus parámetros en JSON y explicados en palabras. |
+| **Modelos** | Lista compacta y plegable con buscador. Para cada modelo: métricas, **probarlo**, entender cómo aprendió, **ajustar el umbral de decisión**, **evaluarlo con otro dataset**, **reentrenarlo con un clic**, **poner nombre a las clases** (p. ej. 1 = ataque) y ver sus parámetros. |
+| **Grupos** | Reunir los intentos de un mismo objetivo (p. ej. «detector v1»), ordenados por una métrica, con el historial de cómo vas mejorando. |
 | **Comparar** | Poner varios modelos lado a lado: métricas con el mejor resaltado, aviso de si la comparación es justa, prueba común y curvas. |
 
 La interfaz está en **español e inglés**, con tema **oscuro** (por defecto) o claro.
@@ -122,14 +123,18 @@ bases de datos antiguas se adaptan solas.
    2. Elige la columna que quieres predecir. El tipo de problema
       (clasificación o regresión) se propone solo. Revisa qué columnas usar y
       de qué tipo es cada una.
-   3. Elige el algoritmo y sus parámetros. El **modo avanzado** es opcional.
+   3. Elige el algoritmo y sus parámetros. En **Cómo se mide** eliges la
+      métrica principal, el examen fijo y la validación cruzada. Si quieres,
+      apúntalo a un **grupo**. El **modo avanzado** es opcional.
    4. Pulsa **Entrenar** y mira el apartado **4. Aprendizaje del modelo**.
-4. **Modelos.** Despliega un modelo para probarlo, ponerle nombre a las clases
-   o ver sus parámetros.
-5. **Comparar.** Elige dos o más modelos y compáralos.
+4. **Modelos.** Despliega un modelo para probarlo, ajustar su umbral,
+   evaluarlo con otro dataset, ponerle nombre a las clases o ver sus
+   parámetros. El botón ↻ lo reentrena con los mismos datos y parámetros.
+5. **Grupos.** Crea un grupo con un objetivo y mira el ranking y el historial.
+6. **Comparar.** Elige dos o más modelos y compáralos.
 
-> Para que una comparación sea justa, entrena los modelos con el mismo
-> dataset, el mismo objetivo, el mismo % de evaluación y la misma semilla.
+> Para que una comparación sea justa, deja marcado **Examen fijo** y usa el
+> mismo dataset, objetivo y % de evaluación.
 
 ---
 
@@ -177,6 +182,26 @@ el original es opcional y no se puede deshacer.
   modelo no ve al entrenar y que sirven para medirlo.
 - Si eliges *regresión* con una columna que tiene pocos valores distintos (por
   ejemplo 0/1), aparece un aviso: probablemente quieres *clasificación*.
+- **Grupo (opcional):** el modelo entrenado se añade solo a ese grupo.
+
+#### Cómo se mide
+
+Siempre visible en el paso 3, porque decide qué nota recibe el modelo:
+
+- **Métrica principal.** F1 (macro) por defecto en clasificación y R² en
+  regresión. También: exactitud, exactitud equilibrada, precisión y
+  exhaustividad (macro), MAE y RMSE. Debajo se explica cada una en una frase.
+  La principal va primero y marcada en Modelos, Grupos y Comparar.
+- **Examen fijo para este dataset** (marcado por defecto). Cada fila del
+  dataset cae siempre en el mismo lado (entrenamiento o examen) según su
+  identificador, así que todos los modelos de ese dataset se miden con las
+  mismas filas aunque cambies la semilla o el algoritmo. Si lo desmarcas, la
+  separación es aleatoria como antes.
+- **Validación cruzada.** Interruptor con 5 particiones por defecto (de 2 a
+  20). Entrena el modelo varias veces con trozos distintos y da la media ±
+  variación de cada métrica. Es más fiable, sobre todo con pocos datos, pero
+  tarda unas tantas veces más. Va apagado por defecto y la app recuerda tu
+  elección.
 
 #### Modo avanzado
 
@@ -239,12 +264,25 @@ explica qué ha pasado:
 
 - Una lista **plegada por defecto**, con un buscador y botones para desplegar
   o plegar todos. Cada fila muestra el nombre, el algoritmo, el tipo de
-  problema, el dataset y el objetivo, el F1 macro (o el R² en regresión) y el
-  botón de borrar.
+  problema, el dataset y el objetivo, su métrica principal y los botones de
+  **reentrenar** (↻) y borrar.
+- **Reentrenar** crea un modelo nuevo con los mismos datos, columnas,
+  parámetros y forma de medir. Útil después de limpiar o añadir filas al
+  dataset. El original se conserva.
 - Al desplegar un modelo ves sus métricas, su matriz de confusión y cuatro
   paneles que se pueden abrir a la vez:
   - **Probar:** escribes los valores y ves la predicción y las probabilidades.
   - **Aprendizaje del modelo:** el mismo análisis que en Entrenar.
+  - **Umbral de decisión** (solo clasificación de dos clases): eliges la
+    clase a vigilar y mueves un deslizador de 0 a 1. Al instante, sin
+    reentrenar, cambian la matriz de confusión, las métricas y una frase del
+    tipo «detecta 192 de 194 «ataque», se escapan 2 y hay 5 falsas alarmas».
+    Una gráfica muestra detectados y precisión para cada umbral. Al guardarlo,
+    el umbral se usa al predecir y al evaluar. Los modelos entrenados antes de
+    la beta necesitan reentrenarse para usarlo.
+  - **Evaluar con otro dataset:** pasa el modelo por todas las filas de otro
+    dataset que tenga las mismas columnas y compara la nota con la de su
+    examen. Cada evaluación queda en su historial.
   - **Nombres de las clases:** por ejemplo `1 = ataque`, `0 = normal`. Se usan
     en predicciones, probabilidades y matriz de confusión. Solo existen en
     modelos de clasificación.
@@ -252,12 +290,25 @@ explica qué ha pasado:
     derecha. Los valores que no son los de por defecto llevan la etiqueta
     «cambiado».
 
+### Grupos
+
+- Un grupo tiene **nombre**, **objetivo** (texto libre) y una **métrica para
+  ordenar** (si no eliges, la principal del primer modelo).
+- Los modelos se añaden solos al entrenar con el grupo elegido, o a mano
+  desde la propia página. Quitar un modelo del grupo no lo borra.
+- Muestra el mejor modelo, el número de entrenamientos, cuánto has mejorado
+  del primero al mejor, una **gráfica de historial** (cada entrenamiento y el
+  mejor hasta ese momento) y el **ranking** con la validación cruzada.
+- Un botón lleva a Comparar con los 6 mejores del grupo.
+
 ### Comparar
 
 - Hasta 6 modelos lado a lado. El mejor valor de cada métrica lleva un trofeo.
   En MAE y RMSE, menos es mejor.
 - Un aviso indica si la comparación es **justa**: mismo dataset, mismo
-  objetivo y mismas filas de evaluación.
+  objetivo y mismo examen (fijo con el mismo %).
+- La métrica principal va primero. Si los modelos tienen validación cruzada,
+  aparece una fila con su media ± variación.
 - **Probar todos a la vez:** una sola entrada y la respuesta de cada modelo.
 - La curva de aprendizaje de cada modelo.
 
@@ -333,7 +384,9 @@ centro-de-mando/
 │   │   │   ├── registry.py   Param, ModelSpec y el registro de modelos
 │   │   │   └── builtin.py    Los 4 algoritmos incluidos
 │   │   ├── curves.py         Entrenamiento paso a paso (filas, épocas, árboles)
-│   │   ├── training.py       Entrenar, métricas, guardar, predecir, nombres de clases
+│   │   ├── training.py       Entrenar, guardar, predecir, umbral, evaluar, reentrenar
+│   │   ├── evaluation.py     Métricas, examen fijo, validación cruzada y umbral
+│   │   ├── groups.py         Grupos de modelos
 │   │   ├── insights.py       Análisis «Aprendizaje del modelo»
 │   │   ├── jobs.py           Entrenamientos en segundo plano
 │   │   ├── presets.py        Configuraciones guardadas
@@ -347,7 +400,8 @@ centro-de-mando/
         ├── App.tsx           Barra superior, menú lateral y páginas
         ├── api.ts            Todas las llamadas al backend y sus tipos
         ├── i18n.tsx          Textos en español e inglés
-        ├── pages/            Datos · Entrenar · Modelos · Comparar
+        ├── jobs.ts           Seguir un entrenamiento en segundo plano
+        ├── pages/            Datos · Entrenar · Modelos · Grupos · Comparar
         └── components/       Formularios, gráficas, análisis, limpieza...
 ```
 
@@ -401,10 +455,11 @@ importancia por columna funciona con cualquier modelo.
 python3 run.py test
 ```
 
-Son 23 pruebas con **pytest** que usan el núcleo igual que la aplicación:
+Son 29 pruebas con **pytest** que usan el núcleo igual que la aplicación:
 importar CSV, editar filas, entrenar cada algoritmo, curvas, predicción,
 nombres de clases, presets, migración de bases de datos antiguas, trabajos en
-segundo plano, análisis del modelo y limpieza. Tardan unos 5 segundos.
+segundo plano, análisis del modelo, limpieza, examen fijo, validación cruzada,
+umbral, evaluar con otro dataset, reentrenar y grupos. Tardan unos 6 segundos.
 Ejecútalas después de cada cambio: si algo que funcionaba se rompe, lo sabes
 al momento.
 
@@ -431,6 +486,10 @@ principales:
 | `POST /api/jobs` · `GET /api/jobs/{id}` · `POST …/cancel` | Entrenar en segundo plano |
 | `POST /api/models/train` | Entrenar y esperar (útil desde scripts) |
 | `GET/DELETE /api/models/{id}` · `POST …/predict` · `PUT …/labels` | Modelos |
+| `GET/PUT /api/models/{id}/threshold` | Curva del umbral y guardar umbral |
+| `GET/POST /api/models/{id}/evaluations` | Evaluar con otro dataset e historial |
+| `POST /api/models/{id}/retrain` | Reentrenar (devuelve un trabajo) |
+| `GET/POST /api/groups` · `PUT/DELETE …/{id}` · `POST …/{id}/models` · `DELETE …/{id}/models/{model_id}` | Grupos |
 | `GET/POST/DELETE /api/presets` | Presets |
 
 Los errores devuelven `{"code", "message", "params"}`. La interfaz traduce el
@@ -446,8 +505,14 @@ Los errores devuelven `{"code", "message", "params"}`. La interfaz traduce el
 - Los **trabajos en segundo plano** viven en memoria: si reinicias el
   servidor, se pierde la lista de trabajos, pero no los modelos ya guardados.
   Se entrena uno a la vez.
-- La **evaluación** usa una sola separación entre entrenamiento y evaluación,
-  sin validación cruzada. Con pocos datos, las métricas pueden variar.
+- El **examen fijo** depende del identificador de cada fila: si limpias el
+  dataset creando uno nuevo, el examen del dataset nuevo es otro. Compara
+  modelos del mismo dataset.
+- El **umbral** solo existe en clasificación de dos clases. Las métricas de la
+  cabecera siempre son con 0,5; el umbral guardado se aplica al predecir y al
+  evaluar.
+- La **validación cruzada** multiplica el tiempo de entrenamiento por el
+  número de particiones.
 - Solo hay **4 algoritmos** y el texto se representa con TF-IDF, que no
   entiende sinónimos ni contexto.
 - Está pensado para uso **local y de una sola persona**: no tiene usuarios ni
@@ -459,19 +524,18 @@ Los errores devuelven `{"code", "message", "params"}`. La interfaz traduce el
 
 Propuesta, por orden de utilidad:
 
-1. **Umbral de decisión ajustable** con curvas ROC y precisión-exhaustividad.
-   Sirve para elegir entre «que no se escape ningún ataque» y «pocas falsas
-   alarmas».
-2. **Validación cruzada y ajuste automático de parámetros** con Optuna (libre
-   y gratuito), para tener métricas más fiables y que pruebe combinaciones
-   por ti.
-3. **Predicción por lotes:** subir un CSV y descargarlo con una columna de
+Hecho en la beta: umbral de decisión, validación cruzada, métrica principal,
+examen fijo, grupos con historial, evaluar con otro dataset y reentrenar.
+
+1. **Ajuste automático de parámetros** con Optuna (libre y gratuito), que
+   pruebe combinaciones por ti y las guarde en un grupo.
+2. **Predicción por lotes:** subir un CSV y descargarlo con una columna de
    predicciones. También **exportar e importar** modelos.
-4. **Más modelos:** HistGradientBoosting, Naive Bayes (muy bueno con texto),
+3. **Más modelos:** HistGradientBoosting, Naive Bayes (muy bueno con texto),
    SVM, KNN y una red neuronal sencilla con épocas reales.
-5. **Mejor representación del texto** con *sentence-transformers*, que es
+4. **Mejor representación del texto** con *sentence-transformers*, que es
    libre y se ejecuta en local.
-6. **Datasets muy grandes** con DuckDB/Parquet y entrenamiento incremental
+5. **Datasets muy grandes** con DuckDB/Parquet y entrenamiento incremental
    sin cargar todo en memoria.
-7. **Historial de experimentos:** qué se cambió entre una versión de un modelo
-   y la siguiente.
+6. **Diferencias entre versiones:** qué cambió (parámetros, columnas, datos)
+   entre un modelo de un grupo y el siguiente.

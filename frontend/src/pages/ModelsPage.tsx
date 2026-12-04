@@ -4,13 +4,16 @@ import {
   Accordion, ActionIcon, Badge, Button, Card, Collapse, Group, Progress, SimpleGrid, Stack, Text, TextInput,
   Textarea, Tooltip, UnstyledButton,
 } from '@mantine/core';
-import { IconChevronRight, IconDeviceFloppy, IconSearch, IconTrash, IconWand } from '@tabler/icons-react';
-import { api, type Algorithm, type Model, type Param, type Prediction } from '../api';
-import { useI18n } from '../i18n';
+import { IconChevronRight, IconDeviceFloppy, IconRefresh, IconSearch, IconTrash, IconWand } from '@tabler/icons-react';
+import { api, ApiError, defaultMetric, type Algorithm, type Model, type Param, type Prediction } from '../api';
+import { useI18n, type I18nKey } from '../i18n';
+import { watchJob } from '../jobs';
+import EvaluatePanel from '../components/EvaluatePanel';
+import ThresholdPanel from '../components/ThresholdPanel';
 import { notifyError, notifyOk } from '../notify';
 import ModelExplanation from '../components/ModelExplanation';
 import ModelInsights from '../components/ModelInsights';
-import MetricsView, { classText } from '../components/MetricsView';
+import MetricsView, { classText, fmtMetric } from '../components/MetricsView';
 
 // Cada desplegable con su propio recuadro más oscuro, de lado a lado hasta la
 // flecha, para que se vea que se puede pulsar.
@@ -152,6 +155,27 @@ export default function ModelsPage() {
   const replace = (m: Model) => setModels((list) => list.map((x) => (x.id === m.id ? m : x)));
   const algoLabel = (key: string) => loc(algorithms.find((a) => a.key === key)?.label) || key;
 
+  // Reentrenar con un clic: mismos datos, columnas y parámetros; sale un modelo nuevo.
+  const [retraining, setRetraining] = useState<Record<number, number>>({});
+  const retrain = async (m: Model) => {
+    try {
+      const job = await api.retrain(m.id);
+      setRetraining((r) => ({ ...r, [m.id]: 0 }));
+      const final = await watchJob(job.id, (j) => setRetraining((r) => ({ ...r, [m.id]: j.progress }))).done;
+      if (final.state === 'done' && final.model_id != null) {
+        await load();
+        setOpen((cur) => new Set(cur).add(final.model_id!));
+        notifyOk(t('models.retrained', { name: m.name }));
+      } else if (final.error) {
+        notifyError(t('common.error'), errorText(new ApiError(final.error.code, final.error.message)));
+      }
+    } catch (e) {
+      notifyError(t('common.error'), errorText(e));
+    } finally {
+      setRetraining((r) => { const next = { ...r }; delete next[m.id]; return next; });
+    }
+  };
+
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [query, setQuery] = useState('');
   const toggle = (id: number) => setOpen((cur) => {
@@ -165,9 +189,10 @@ export default function ModelsPage() {
   const q = query.trim().toLowerCase();
   const shown = models.filter((m) => !q || [m.name, m.dataset_name ?? '', m.target, algoLabel(m.algorithm)]
     .some((x) => x.toLowerCase().includes(q)));
-  const keyMetric = (m: Model) => (m.task === 'classification'
-    ? { label: t('metrics.f1_macro'), value: `${((m.metrics.f1_macro ?? 0) * 100).toFixed(1)} %` }
-    : { label: t('metrics.r2'), value: (m.metrics.r2 ?? 0).toFixed(3) });
+  const keyMetric = (m: Model) => {
+    const k = m.metrics.primary ?? defaultMetric(m.task);
+    return { label: t(`metrics.${k}` as I18nKey), value: fmtMetric(k, m.metrics[k] as number) };
+  };
 
   return (
     <Stack maw={1000} gap="sm">
@@ -209,6 +234,13 @@ export default function ModelsPage() {
                   </Stack>
                 </Group>
               </UnstyledButton>
+              <Tooltip label={retraining[m.id] != null
+                ? `${t('train.training')} ${Math.round(retraining[m.id] * 100)} %` : t('models.retrain')}>
+                <ActionIcon variant="subtle" onClick={() => retrain(m)} loading={retraining[m.id] != null}
+                  aria-label={t('models.retrain')}>
+                  <IconRefresh size={16} />
+                </ActionIcon>
+              </Tooltip>
               <Tooltip label={t('common.delete')}>
                 <ActionIcon variant="subtle" color="red" onClick={() => remove(m.id)} aria-label={t('common.delete')}>
                   <IconTrash size={16} />
@@ -228,6 +260,16 @@ export default function ModelsPage() {
                   <Accordion.Item value="insights">
                     <Accordion.Control>{t('models.learning')}</Accordion.Control>
                     <Accordion.Panel><ModelInsights model={m} /></Accordion.Panel>
+                  </Accordion.Item>
+                  {m.task === 'classification' && (m.metrics.classes?.length ?? 0) === 2 && (
+                    <Accordion.Item value="threshold">
+                      <Accordion.Control>{t('threshold.title')}</Accordion.Control>
+                      <Accordion.Panel><ThresholdPanel model={m} onSaved={replace} /></Accordion.Panel>
+                    </Accordion.Item>
+                  )}
+                  <Accordion.Item value="evaluate">
+                    <Accordion.Control>{t('evaluate.title')}</Accordion.Control>
+                    <Accordion.Panel><EvaluatePanel model={m} /></Accordion.Panel>
                   </Accordion.Item>
                   <Accordion.Item value="labels">
                     <Accordion.Control>{t('models.labels')}</Accordion.Control>

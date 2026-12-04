@@ -38,6 +38,29 @@ class TrainBody(BaseModel):
     test_size: float = 0.2
     name: str | None = None
     advanced: dict[str, Any] = Field(default_factory=dict)
+    metric: str | None = None
+    cv_folds: int = 0
+    fixed_test: bool = True
+    group_id: int | None = None
+
+
+class ThresholdBody(BaseModel):
+    positive: str | None = None
+    threshold: float | None = None
+
+
+class EvaluateBody(BaseModel):
+    dataset_id: int
+
+
+class GroupBody(BaseModel):
+    name: str
+    goal: str = ""
+    metric: str | None = None
+
+
+class GroupModels(BaseModel):
+    model_ids: list[int]
 
 
 class CleanBody(BaseModel):

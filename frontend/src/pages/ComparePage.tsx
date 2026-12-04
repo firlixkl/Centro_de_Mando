@@ -5,19 +5,20 @@ import {
   Alert, Badge, Button, Card, Group, MultiSelect, Paper, SimpleGrid, Stack, Table, Text, TextInput, Title,
 } from '@mantine/core';
 import { IconAlertTriangle, IconCircleCheck, IconTrophy, IconWand } from '@tabler/icons-react';
-import { api, type Algorithm, type Metrics, type Model, type Prediction } from '../api';
+import {
+  api, CLASSIFICATION_METRICS, LOWER_IS_BETTER, REGRESSION_METRICS, defaultMetric, isPercentMetric,
+  type Algorithm, type MetricKey, type Model, type Prediction,
+} from '../api';
 import { useI18n, type I18nKey } from '../i18n';
 import { notifyError } from '../notify';
 import LearningCurve from '../components/LearningCurve';
 import { classText } from '../components/MetricsView';
 
-type MetricKey = keyof Metrics;
-const METRICS: Record<Model['task'], { key: MetricKey; lowerBetter?: boolean; pct?: boolean }[]> = {
-  classification: [
-    { key: 'accuracy', pct: true }, { key: 'f1_macro', pct: true },
-    { key: 'precision_macro', pct: true }, { key: 'recall_macro', pct: true },
-  ],
-  regression: [{ key: 'r2' }, { key: 'mae', lowerBetter: true }, { key: 'rmse', lowerBetter: true }],
+const METRICS = (task: Model['task'], primary: MetricKey) => {
+  const all = task === 'classification' ? CLASSIFICATION_METRICS : REGRESSION_METRICS;
+  return [primary, ...all.filter((k) => k !== primary)].map((key) => ({
+    key, lowerBetter: LOWER_IS_BETTER.includes(key), pct: isPercentMetric(key),
+  }));
 };
 
 const seedOf = (m: Model) => (m.advanced?.general?.random_state as number | undefined) ?? 42;
@@ -59,8 +60,23 @@ export default function ComparePage() {
   const tasks = new Set(selected.map((m) => m.task));
   const task = tasks.size === 1 ? selected[0]?.task : null;
   const sameData = new Set(selected.map((m) => `${m.dataset_id}|${m.target}`)).size === 1;
-  const sameSplit = new Set(selected.map((m) => `${m.metrics.test_rows}|${seedOf(m)}`)).size === 1;
+  // Mismo examen: todos con examen fijo y el mismo porcentaje, o (modelos
+  // antiguos) mismo número de filas de examen y misma semilla.
+  const allFixed = selected.every((m) => m.metrics.split === 'fixed');
+  const sameSplit = allFixed
+    ? new Set(selected.map((m) => m.metrics.test_size)).size === 1
+    : new Set(selected.map((m) => `${m.metrics.split}|${m.metrics.test_rows}|${seedOf(m)}`)).size === 1;
+  // Métrica principal: la que comparten; si no, la de por defecto.
+  const primaries = new Set(selected.map((m) => m.metrics.primary ?? (task ? defaultMetric(task) : undefined)));
+  const primary: MetricKey | null = task ? (primaries.size === 1 ? [...primaries][0]! : defaultMetric(task)) : null;
+  const withCv = selected.some((m) => m.metrics.cv);
   const featureCols = [...new Set(selected.flatMap((m) => Object.keys(m.features)))];
+
+  const cvOf = (m: Model, key: MetricKey) => m.metrics.cv?.metrics[key];
+  const bestCv = (key: MetricKey, lowerBetter: boolean) => {
+    const vals = selected.map((m) => cvOf(m, key)?.mean).filter((v): v is number => v != null);
+    return lowerBetter ? Math.min(...vals) : Math.max(...vals);
+  };
 
   const best = (key: MetricKey, lowerBetter?: boolean) => {
     const vals = selected.map((m) => m.metrics[key] as number | undefined).filter((v): v is number => v != null);
@@ -143,12 +159,44 @@ export default function ComparePage() {
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
-                  {task && METRICS[task].map(({ key, lowerBetter, pct }) => {
+                  {task && primary && withCv && (() => {
+                    const lb = LOWER_IS_BETTER.includes(primary);
+                    const b = bestCv(primary, lb);
+                    return (
+                      <Table.Tr>
+                        <Table.Td>
+                          <Text size="sm" fw={500}>{t('compare.cvRow', { metric: t(`metrics.${primary}` as I18nKey) })}</Text>
+                          <Text size="xs" c="dimmed">{t('compare.cvRowHint')}</Text>
+                        </Table.Td>
+                        {selected.map((m) => {
+                          const c = cvOf(m, primary);
+                          const isBest = c != null && c.mean === b;
+                          const f = (v: number) => fmtMetric(v, isPercentMetric(primary));
+                          return (
+                            <Table.Td key={m.id}>
+                              {c ? (
+                                <Group gap={6} wrap="nowrap">
+                                  <Text size="sm" fw={isBest ? 700 : 400} c={isBest ? 'teal' : undefined}>
+                                    {f(c.mean)} <Text span size="xs" c="dimmed">± {f(c.std)}</Text>
+                                  </Text>
+                                  {isBest && <IconTrophy size={14} color="var(--mantine-color-teal-5)" />}
+                                </Group>
+                              ) : <Text size="sm" c="dimmed">{t('compare.noCv')}</Text>}
+                            </Table.Td>
+                          );
+                        })}
+                      </Table.Tr>
+                    );
+                  })()}
+                  {task && primary && METRICS(task, primary).map(({ key, lowerBetter, pct }) => {
                     const b = best(key, lowerBetter);
                     return (
                       <Table.Tr key={key}>
                         <Table.Td>
-                          <Text size="sm" fw={500}>{t(`metrics.${key}` as I18nKey)}</Text>
+                          <Group gap={6}>
+                            <Text size="sm" fw={500}>{t(`metrics.${key}` as I18nKey)}</Text>
+                            {key === primary && <Badge size="xs" variant="light">{t('metrics.primary')}</Badge>}
+                          </Group>
                           {lowerBetter && <Text size="xs" c="dimmed">{t('compare.lowerBetter')}</Text>}
                         </Table.Td>
                         {selected.map((m) => {
@@ -169,6 +217,7 @@ export default function ComparePage() {
                   {[
                     { label: t('compare.trainRows'), get: (m: Model) => m.metrics.train_rows.toLocaleString() },
                     { label: t('compare.testRows'), get: (m: Model) => m.metrics.test_rows.toLocaleString() },
+                    { label: t('compare.exam'), get: (m: Model) => t(m.metrics.split === 'fixed' ? 'metrics.splitFixed' : 'metrics.splitRandom') },
                     { label: t('compare.time'), get: (m: Model) => `${m.metrics.fit_seconds} s` },
                     { label: t('models.dataset'), get: (m: Model) => `${m.dataset_name ?? '—'} → ${m.target}` },
                     { label: t('compare.columns'), get: (m: Model) => Object.keys(m.features).join(', ') },

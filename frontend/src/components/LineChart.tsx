@@ -17,6 +17,8 @@ interface Props {
   format?: (v: number) => string;
   height?: number;
   bounds?: [number, number];      // límites reales de la métrica (p. ej. 0–1 en exactitud)
+  marker?: number;                // línea vertical fija (p. ej. el umbral elegido)
+  xFormat?: (v: number) => string;
 }
 
 // Paleta categórica validada (azul, naranja), un tono por modo claro/oscuro.
@@ -37,7 +39,7 @@ function niceTicks(min: number, max: number, count = 4, integer = false): number
   return ticks;
 }
 
-export default function LineChart({ title, xLabel, points, series, format = (v) => v.toFixed(3), height = 220, bounds }: Props) {
+export default function LineChart({ title, xLabel, points, series, format = (v) => v.toFixed(3), height = 220, bounds, marker, xFormat = (v) => v.toLocaleString() }: Props) {
   const { ref, width } = useElementSize();
   const scheme = useComputedColorScheme('dark');
   const colors = COLORS[scheme];
@@ -130,6 +132,10 @@ export default function LineChart({ title, xLabel, points, series, format = (v) 
                 );
               })}
 
+              {marker != null && (
+                <line x1={sx(marker)} x2={sx(marker)} y1={0} y2={h}
+                  stroke="var(--mantine-color-text)" strokeWidth={1.5} />
+              )}
               {hp && (
                 <line x1={sx(hp.x as number)} x2={sx(hp.x as number)} y1={0} y2={h}
                   stroke="var(--mantine-color-dimmed)" strokeDasharray="3 3" />
@@ -141,7 +147,7 @@ export default function LineChart({ title, xLabel, points, series, format = (v) 
         {hp && (
           <Paper withBorder shadow="sm" p={6} pos="absolute" top={4}
             style={{ left: Math.min(M.left + sx(hp.x as number) + 10, width - 170), pointerEvents: 'none' }}>
-            <Text size="xs" fw={600}>{xLabel}: {(hp.x as number).toLocaleString()}</Text>
+            <Text size="xs" fw={600}>{xLabel}: {xFormat(hp.x as number)}</Text>
             {series.map((s, i) => hp[s.key] != null && (
               <Group key={s.key} gap={6}>
                 <Box w={8} h={8} style={{ background: colors[i], borderRadius: 4 }} />
