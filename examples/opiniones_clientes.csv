@@ -1,0 +1,1501 @@
+edad,ciudad,comentario,satisfecho,gasto_anual
+38,Barcelona,caro para lo que es,si,993.81
+50,Barcelona,"me encanta, llegó rápido",si,1108.98
+33,Madrid,caro para lo que es,si,1086.51
+58,Bilbao,pésima atención,no,885.91
+21,Barcelona,"perfecto, tal y como esperaba",si,614.81
+54,Sevilla,"me encanta, llegó rápido",si,1146.55
+55,Bilbao,caro para lo que es,no,785.68
+57,Barcelona,"perfecto, tal y como esperaba",si,1033.78
+47,Bilbao,"mala calidad, no lo recomiendo",no,748.12
+33,Madrid,"perfecto, tal y como esperaba",si,926.82
+64,Valencia,"me encanta, llegó rápido",si,1170.1
+39,Barcelona,"bien, aunque tardó un poco",no,614.4
+22,Bilbao,"perfecto, tal y como esperaba",si,674.15
+49,Bilbao,"me encanta, llegó rápido",no,800.69
+35,Valencia,"bien, aunque tardó un poco",no,535.35
+61,Valencia,"bien, aunque tardó un poco",si,1071.85
+40,Madrid,caro para lo que es,no,850.67
+67,Sevilla,genial atención al cliente,si,1272.72
+73,Valencia,funciona de maravilla,si,1318.44
+45,Bilbao,"perfecto, tal y como esperaba",si,1032.75
+61,Valencia,"mala calidad, no lo recomiendo",no,950.16
+18,Valencia,"no funciona, quiero devolverlo",no,461.44
+18,Barcelona,funciona de maravilla,si,648.69
+72,Bilbao,"bien, aunque tardó un poco",no,1051.64
+21,Valencia,"bien, aunque tardó un poco",no,425.66
+43,Valencia,"me encanta, llegó rápido",si,889.73
+30,Madrid,llegó roto y tarde,no,695.9
+18,Bilbao,"no funciona, quiero devolverlo",si,688.19
+57,Madrid,genial atención al cliente,si,1370.3
+40,Bilbao,pésima atención,si,979.02
+47,Valencia,llegó roto y tarde,si,1013.73
+48,Barcelona,funciona de maravilla,si,894.62
+41,Barcelona,caro para lo que es,no,607.83
+23,Sevilla,"perfecto, tal y como esperaba",si,835.61
+67,Barcelona,"perfecto, tal y como esperaba",si,1181.83
+68,Barcelona,"bien, aunque tardó un poco",no,882.63
+69,Barcelona,"bien, aunque tardó un poco",si,1296.73
+35,Valencia,"perfecto, tal y como esperaba",si,873.45
+46,Sevilla,"mala calidad, no lo recomiendo",no,774.21
+39,Barcelona,funciona de maravilla,si,971.98
+71,Madrid,"bien, aunque tardó un poco",si,1603.31
+42,Barcelona,"bien, aunque tardó un poco",si,1013.72
+39,Madrid,pésima atención,no,689.58
+23,Barcelona,"mala calidad, no lo recomiendo",si,756.27
+55,Valencia,funciona de maravilla,no,926.18
+40,Barcelona,llegó roto y tarde,si,915.55
+69,Madrid,genial atención al cliente,si,1530.48
+73,Barcelona,funciona de maravilla,si,1321.55
+33,Bilbao,"muy buena calidad, repetiría",si,967.8
+75,Valencia,caro para lo que es,no,1099.03
+44,Bilbao,funciona de maravilla,si,1063.57
+29,Bilbao,"muy buena calidad, repetiría",si,808.1
+27,Valencia,"me encanta, llegó rápido",no,429.57
+53,Valencia,funciona de maravilla,no,871.89
+21,Barcelona,llegó roto y tarde,si,599.36
+66,Madrid,funciona de maravilla,si,1437.02
+56,Bilbao,funciona de maravilla,si,1032.76
+33,Bilbao,"no funciona, quiero devolverlo",no,527.06
+53,Barcelona,"me encanta, llegó rápido",no,731.62
+60,Barcelona,"perfecto, tal y como esperaba",si,1213.64
+68,Madrid,"bien, aunque tardó un poco",no,1118.59
+34,Barcelona,llegó roto y tarde,no,498.09
+43,Valencia,"muy buena calidad, repetiría",si,1010.9
+50,Valencia,"perfecto, tal y como esperaba",si,1122.21
+23,Sevilla,genial atención al cliente,si,703.14
+51,Bilbao,"me encanta, llegó rápido",si,986.59
+68,Barcelona,"perfecto, tal y como esperaba",no,942.12
+29,Sevilla,"bien, aunque tardó un poco",no,670.28
+70,Sevilla,funciona de maravilla,si,1177.81
+23,Sevilla,genial atención al cliente,si,672.69
+75,Madrid,llegó roto y tarde,si,1560.66
+72,Barcelona,genial atención al cliente,si,1282.29
+18,Sevilla,"no funciona, quiero devolverlo",no,348.84
+63,Barcelona,"no funciona, quiero devolverlo",no,889.54
+21,Barcelona,"perfecto, tal y como esperaba",si,648.71
+46,Bilbao,llegó roto y tarde,no,691.46
+34,Madrid,funciona de maravilla,si,1153.22
+33,Valencia,genial atención al cliente,si,832.78
+60,Valencia,funciona de maravilla,si,1150.22
+32,Sevilla,"bien, aunque tardó un poco",si,886.06
+58,Barcelona,"me encanta, llegó rápido",si,1153.05
+58,Sevilla,"bien, aunque tardó un poco",si,1134.42
+71,Valencia,"no funciona, quiero devolverlo",no,902.03
+20,Valencia,"me encanta, llegó rápido",si,618.53
+34,Sevilla,caro para lo que es,no,548.56
+74,Sevilla,"perfecto, tal y como esperaba",si,1356.96
+42,Madrid,"muy buena calidad, repetiría",si,1155.58
+23,Sevilla,funciona de maravilla,no,564.42
+20,Valencia,"muy buena calidad, repetiría",si,863.48
+72,Barcelona,caro para lo que es,no,1115.84
+42,Sevilla,"no funciona, quiero devolverlo",no,635.43
+20,Bilbao,caro para lo que es,no,276.65
+26,Bilbao,llegó roto y tarde,no,510.94
+75,Barcelona,"bien, aunque tardó un poco",si,1256.01
+41,Madrid,"me encanta, llegó rápido",si,1064.03
+61,Barcelona,llegó roto y tarde,si,1101.27
+65,Bilbao,funciona de maravilla,no,1049.62
+34,Madrid,"mala calidad, no lo recomiendo",no,810.7
+32,Valencia,genial atención al cliente,si,889.7
+20,Bilbao,caro para lo que es,no,354.88
+27,Sevilla,"perfecto, tal y como esperaba",si,743.0
+48,Madrid,"me encanta, llegó rápido",si,1196.46
+62,Barcelona,caro para lo que es,no,874.16
+67,Madrid,"no funciona, quiero devolverlo",no,1241.37
+23,Valencia,funciona de maravilla,si,811.66
+35,Valencia,"muy buena calidad, repetiría",si,852.6
+22,Bilbao,"perfecto, tal y como esperaba",si,754.8
+70,Bilbao,"no funciona, quiero devolverlo",si,1277.51
+32,Valencia,llegó roto y tarde,no,639.88
+61,Valencia,genial atención al cliente,si,1346.69
+40,Valencia,"me encanta, llegó rápido",si,897.18
+43,Madrid,llegó roto y tarde,no,930.87
+75,Sevilla,pésima atención,si,1456.71
+41,Valencia,"no funciona, quiero devolverlo",no,641.19
+24,Madrid,"mala calidad, no lo recomiendo",no,638.27
+50,Sevilla,genial atención al cliente,si,1112.88
+74,Madrid,caro para lo que es,no,1116.48
+21,Valencia,"bien, aunque tardó un poco",si,663.17
+73,Sevilla,funciona de maravilla,si,1389.01
+39,Sevilla,"bien, aunque tardó un poco",si,982.87
+34,Valencia,caro para lo que es,no,538.29
+59,Barcelona,genial atención al cliente,si,1122.73
+53,Barcelona,genial atención al cliente,si,995.51
+33,Madrid,"perfecto, tal y como esperaba",si,1090.38
+33,Sevilla,"me encanta, llegó rápido",si,845.82
+44,Bilbao,"me encanta, llegó rápido",si,895.45
+49,Sevilla,"bien, aunque tardó un poco",si,925.27
+73,Barcelona,genial atención al cliente,si,1323.59
+43,Valencia,"me encanta, llegó rápido",si,1024.68
+66,Valencia,llegó roto y tarde,no,1002.37
+43,Bilbao,"mala calidad, no lo recomiendo",no,677.76
+27,Bilbao,"bien, aunque tardó un poco",no,418.28
+62,Valencia,"me encanta, llegó rápido",si,1205.73
+20,Sevilla,caro para lo que es,no,332.98
+58,Valencia,"me encanta, llegó rápido",no,786.33
+30,Valencia,"me encanta, llegó rápido",si,992.29
+18,Bilbao,"perfecto, tal y como esperaba",si,563.92
+48,Bilbao,genial atención al cliente,si,895.12
+63,Sevilla,"bien, aunque tardó un poco",si,1186.19
+32,Valencia,llegó roto y tarde,no,507.73
+62,Sevilla,pésima atención,no,939.79
+65,Bilbao,"muy buena calidad, repetiría",si,1365.34
+37,Barcelona,"perfecto, tal y como esperaba",si,980.61
+57,Barcelona,"bien, aunque tardó un poco",no,904.75
+21,Bilbao,"muy buena calidad, repetiría",si,808.54
+44,Madrid,pésima atención,no,893.93
+75,Sevilla,"mala calidad, no lo recomiendo",no,1025.52
+51,Valencia,genial atención al cliente,si,1107.03
+71,Sevilla,llegó roto y tarde,no,1066.81
+40,Valencia,"muy buena calidad, repetiría",no,631.17
+42,Sevilla,pésima atención,no,760.51
+30,Sevilla,"perfecto, tal y como esperaba",si,875.51
+41,Valencia,"bien, aunque tardó un poco",si,944.41
+20,Valencia,"perfecto, tal y como esperaba",si,667.08
+30,Madrid,"no funciona, quiero devolverlo",no,609.06
+20,Sevilla,"no funciona, quiero devolverlo",no,560.76
+37,Madrid,"bien, aunque tardó un poco",no,821.76
+70,Barcelona,genial atención al cliente,si,1280.3
+67,Valencia,pésima atención,no,1016.99
+18,Sevilla,caro para lo que es,no,435.4
+33,Sevilla,caro para lo que es,no,592.64
+66,Barcelona,llegó roto y tarde,si,1267.26
+48,Bilbao,genial atención al cliente,si,1202.67
+34,Bilbao,pésima atención,si,699.21
+63,Valencia,pésima atención,si,1118.83
+65,Bilbao,llegó roto y tarde,no,847.82
+67,Sevilla,"perfecto, tal y como esperaba",si,1252.42
+46,Barcelona,"perfecto, tal y como esperaba",si,1064.11
+74,Bilbao,"no funciona, quiero devolverlo",si,1433.08
+32,Madrid,llegó roto y tarde,no,729.49
+18,Valencia,pésima atención,no,385.72
+36,Barcelona,funciona de maravilla,si,870.23
+30,Madrid,genial atención al cliente,si,899.78
+60,Madrid,funciona de maravilla,si,1286.66
+40,Barcelona,"me encanta, llegó rápido",si,947.5
+56,Barcelona,pésima atención,no,880.82
+61,Sevilla,"muy buena calidad, repetiría",si,1273.78
+48,Madrid,"bien, aunque tardó un poco",si,1244.39
+53,Barcelona,"muy buena calidad, repetiría",no,735.05
+36,Sevilla,"bien, aunque tardó un poco",si,920.12
+54,Sevilla,"no funciona, quiero devolverlo",si,1048.98
+43,Barcelona,"mala calidad, no lo recomiendo",no,603.23
+45,Madrid,"no funciona, quiero devolverlo",no,843.78
+18,Madrid,genial atención al cliente,si,877.59
+23,Bilbao,caro para lo que es,no,460.95
+28,Bilbao,pésima atención,si,851.21
+49,Barcelona,"me encanta, llegó rápido",si,1128.78
+21,Bilbao,"bien, aunque tardó un poco",no,387.94
+57,Barcelona,caro para lo que es,no,706.22
+71,Valencia,genial atención al cliente,si,1389.45
+51,Barcelona,"mala calidad, no lo recomiendo",si,1206.63
+30,Madrid,"bien, aunque tardó un poco",no,683.06
+20,Sevilla,funciona de maravilla,si,770.89
+59,Valencia,genial atención al cliente,si,1045.19
+60,Sevilla,"me encanta, llegó rápido",si,1403.96
+47,Barcelona,genial atención al cliente,si,1019.16
+71,Barcelona,llegó roto y tarde,no,1060.72
+23,Valencia,"me encanta, llegó rápido",si,787.33
+58,Barcelona,"bien, aunque tardó un poco",si,1119.35
+50,Valencia,llegó roto y tarde,no,748.07
+72,Madrid,llegó roto y tarde,no,1292.4
+49,Sevilla,"mala calidad, no lo recomiendo",no,950.33
+61,Barcelona,"perfecto, tal y como esperaba",si,1274.42
+35,Valencia,genial atención al cliente,si,1013.17
+31,Bilbao,"perfecto, tal y como esperaba",si,784.97
+43,Barcelona,"no funciona, quiero devolverlo",no,704.32
+75,Valencia,"me encanta, llegó rápido",si,1352.89
+72,Sevilla,caro para lo que es,no,988.92
+55,Madrid,genial atención al cliente,si,1304.16
+42,Sevilla,"me encanta, llegó rápido",si,877.13
+46,Barcelona,"me encanta, llegó rápido",si,974.3
+37,Bilbao,"bien, aunque tardó un poco",no,686.33
+18,Madrid,"bien, aunque tardó un poco",si,778.64
+75,Madrid,"bien, aunque tardó un poco",si,1589.62
+20,Madrid,"perfecto, tal y como esperaba",si,949.03
+32,Valencia,"muy buena calidad, repetiría",si,880.6
+41,Bilbao,llegó roto y tarde,no,697.1
+27,Valencia,"bien, aunque tardó un poco",si,750.81
+68,Sevilla,"me encanta, llegó rápido",si,1405.23
+75,Sevilla,funciona de maravilla,si,1401.25
+51,Valencia,"me encanta, llegó rápido",si,1078.75
+29,Barcelona,"me encanta, llegó rápido",si,804.82
+18,Bilbao,"muy buena calidad, repetiría",si,583.35
+59,Bilbao,caro para lo que es,no,908.17
+29,Bilbao,"me encanta, llegó rápido",si,926.33
+48,Bilbao,"bien, aunque tardó un poco",si,1021.21
+47,Madrid,"mala calidad, no lo recomiendo",no,976.27
+59,Madrid,"bien, aunque tardó un poco",si,1356.67
+72,Sevilla,caro para lo que es,no,961.64
+51,Sevilla,"muy buena calidad, repetiría",si,952.11
+23,Bilbao,"muy buena calidad, repetiría",si,755.35
+28,Sevilla,funciona de maravilla,si,740.84
+33,Valencia,"bien, aunque tardó un poco",no,698.54
+52,Valencia,"me encanta, llegó rápido",si,1056.35
+72,Madrid,funciona de maravilla,si,1619.75
+43,Bilbao,"muy buena calidad, repetiría",si,872.48
+27,Madrid,"mala calidad, no lo recomiendo",si,949.16
+19,Madrid,"bien, aunque tardó un poco",si,914.62
+20,Madrid,funciona de maravilla,no,593.94
+70,Bilbao,"bien, aunque tardó un poco",no,936.8
+42,Madrid,"me encanta, llegó rápido",si,1305.59
+69,Madrid,"no funciona, quiero devolverlo",no,1211.31
+48,Madrid,"bien, aunque tardó un poco",si,1245.57
+45,Sevilla,"perfecto, tal y como esperaba",si,1057.36
+21,Sevilla,caro para lo que es,no,245.83
+57,Madrid,funciona de maravilla,no,1030.33
+67,Madrid,funciona de maravilla,si,1338.12
+70,Madrid,genial atención al cliente,si,1438.9
+18,Bilbao,"me encanta, llegó rápido",si,758.91
+49,Barcelona,caro para lo que es,no,740.55
+34,Bilbao,"mala calidad, no lo recomiendo",no,611.75
+28,Madrid,pésima atención,no,664.05
+68,Bilbao,"no funciona, quiero devolverlo",no,1117.89
+75,Madrid,"perfecto, tal y como esperaba",si,1653.43
+31,Sevilla,funciona de maravilla,si,930.17
+58,Barcelona,funciona de maravilla,no,1046.04
+66,Bilbao,"no funciona, quiero devolverlo",no,782.5
+46,Bilbao,pésima atención,no,680.08
+62,Sevilla,pésima atención,si,1116.87
+50,Barcelona,funciona de maravilla,si,953.48
+27,Barcelona,caro para lo que es,no,427.07
+38,Barcelona,"me encanta, llegó rápido",si,899.42
+28,Madrid,"muy buena calidad, repetiría",si,1022.2
+45,Sevilla,"me encanta, llegó rápido",si,865.08
+35,Barcelona,llegó roto y tarde,no,455.99
+62,Barcelona,genial atención al cliente,si,1277.91
+19,Barcelona,"me encanta, llegó rápido",si,668.06
+45,Bilbao,"muy buena calidad, repetiría",si,815.52
+60,Bilbao,"bien, aunque tardó un poco",no,930.51
+34,Madrid,pésima atención,no,817.92
+63,Barcelona,genial atención al cliente,si,1363.01
+51,Barcelona,llegó roto y tarde,no,781.49
+42,Valencia,"perfecto, tal y como esperaba",no,608.37
+68,Barcelona,caro para lo que es,si,1253.25
+47,Bilbao,"me encanta, llegó rápido",si,917.63
+51,Sevilla,"muy buena calidad, repetiría",si,946.6
+61,Barcelona,"me encanta, llegó rápido",si,1167.55
+58,Madrid,"me encanta, llegó rápido",si,1236.57
+18,Madrid,"bien, aunque tardó un poco",si,818.08
+24,Barcelona,funciona de maravilla,si,644.12
+32,Valencia,"me encanta, llegó rápido",si,875.49
+48,Bilbao,"mala calidad, no lo recomiendo",no,620.38
+40,Valencia,funciona de maravilla,si,847.91
+48,Sevilla,"bien, aunque tardó un poco",no,613.6
+42,Sevilla,pésima atención,no,781.95
+35,Sevilla,genial atención al cliente,si,872.17
+49,Valencia,"perfecto, tal y como esperaba",no,777.01
+42,Madrid,"perfecto, tal y como esperaba",si,1209.69
+68,Barcelona,funciona de maravilla,si,1278.1
+22,Sevilla,"mala calidad, no lo recomiendo",si,715.14
+72,Barcelona,"muy buena calidad, repetiría",si,1334.91
+52,Barcelona,llegó roto y tarde,no,852.45
+60,Bilbao,"mala calidad, no lo recomiendo",no,814.65
+23,Valencia,"me encanta, llegó rápido",no,427.93
+34,Valencia,pésima atención,si,771.81
+75,Barcelona,"mala calidad, no lo recomiendo",no,1017.61
+52,Bilbao,"perfecto, tal y como esperaba",no,673.2
+60,Sevilla,pésima atención,no,890.57
+61,Madrid,"bien, aunque tardó un poco",si,1489.98
+61,Sevilla,genial atención al cliente,no,901.57
+49,Barcelona,"bien, aunque tardó un poco",si,1062.9
+60,Sevilla,funciona de maravilla,si,1195.5
+67,Barcelona,"perfecto, tal y como esperaba",si,1112.76
+36,Sevilla,caro para lo que es,no,532.12
+35,Bilbao,genial atención al cliente,si,888.69
+38,Sevilla,"me encanta, llegó rápido",si,836.76
+68,Madrid,genial atención al cliente,si,1441.49
+37,Madrid,genial atención al cliente,si,1086.81
+56,Madrid,caro para lo que es,no,989.89
+61,Bilbao,"me encanta, llegó rápido",no,913.7
+60,Valencia,"bien, aunque tardó un poco",no,879.19
+67,Madrid,"no funciona, quiero devolverlo",no,1173.95
+73,Barcelona,"no funciona, quiero devolverlo",no,1059.2
+20,Sevilla,funciona de maravilla,si,651.11
+21,Valencia,llegó roto y tarde,si,714.45
+62,Valencia,pésima atención,si,1111.29
+56,Bilbao,"mala calidad, no lo recomiendo",no,740.48
+24,Madrid,"mala calidad, no lo recomiendo",no,650.68
+58,Madrid,"bien, aunque tardó un poco",si,1496.38
+23,Barcelona,"me encanta, llegó rápido",no,570.22
+35,Bilbao,"muy buena calidad, repetiría",si,937.55
+65,Barcelona,"bien, aunque tardó un poco",no,894.4
+53,Valencia,"perfecto, tal y como esperaba",si,1108.52
+20,Madrid,"bien, aunque tardó un poco",si,876.39
+70,Bilbao,"bien, aunque tardó un poco",si,1127.31
+71,Valencia,caro para lo que es,no,883.61
+64,Valencia,"me encanta, llegó rápido",si,1142.82
+58,Valencia,genial atención al cliente,si,1233.18
+35,Bilbao,funciona de maravilla,si,993.04
+70,Bilbao,"me encanta, llegó rápido",si,1269.68
+71,Barcelona,pésima atención,no,1061.47
+42,Valencia,pésima atención,no,645.11
+36,Madrid,"muy buena calidad, repetiría",si,956.08
+74,Madrid,caro para lo que es,si,1461.77
+27,Sevilla,caro para lo que es,no,403.29
+40,Bilbao,genial atención al cliente,si,767.62
+30,Barcelona,pésima atención,si,756.86
+34,Bilbao,pésima atención,no,569.76
+52,Madrid,"me encanta, llegó rápido",si,1285.32
+75,Sevilla,pésima atención,no,1154.71
+50,Bilbao,"me encanta, llegó rápido",si,1102.44
+41,Bilbao,funciona de maravilla,si,1054.72
+72,Barcelona,genial atención al cliente,si,1287.37
+58,Valencia,caro para lo que es,no,872.96
+19,Sevilla,"me encanta, llegó rápido",si,916.47
+73,Bilbao,"perfecto, tal y como esperaba",si,1377.07
+67,Sevilla,funciona de maravilla,si,1340.26
+34,Madrid,genial atención al cliente,si,871.13
+23,Madrid,"bien, aunque tardó un poco",si,738.59
+75,Madrid,llegó roto y tarde,no,1300.28
+63,Madrid,"bien, aunque tardó un poco",si,1558.28
+50,Valencia,"perfecto, tal y como esperaba",si,1146.35
+33,Barcelona,"perfecto, tal y como esperaba",si,940.54
+19,Madrid,"bien, aunque tardó un poco",si,914.93
+59,Valencia,llegó roto y tarde,si,1269.64
+37,Bilbao,"me encanta, llegó rápido",si,849.3
+48,Sevilla,"perfecto, tal y como esperaba",si,977.72
+33,Barcelona,pésima atención,no,551.69
+63,Barcelona,"mala calidad, no lo recomiendo",no,1004.08
+41,Barcelona,pésima atención,no,694.16
+71,Madrid,"no funciona, quiero devolverlo",no,1176.29
+25,Sevilla,"me encanta, llegó rápido",si,802.43
+29,Valencia,"mala calidad, no lo recomiendo",si,789.52
+27,Madrid,"perfecto, tal y como esperaba",si,1055.98
+69,Barcelona,pésima atención,si,1310.32
+50,Madrid,"mala calidad, no lo recomiendo",no,927.48
+53,Valencia,"muy buena calidad, repetiría",no,869.66
+34,Barcelona,"perfecto, tal y como esperaba",no,542.42
+44,Barcelona,"perfecto, tal y como esperaba",si,1048.44
+46,Bilbao,llegó roto y tarde,si,1092.05
+68,Bilbao,"me encanta, llegó rápido",si,1313.77
+54,Barcelona,"muy buena calidad, repetiría",si,1068.51
+63,Barcelona,llegó roto y tarde,si,1305.52
+66,Sevilla,"bien, aunque tardó un poco",si,1158.96
+63,Barcelona,"me encanta, llegó rápido",si,1171.61
+71,Madrid,"perfecto, tal y como esperaba",si,1411.44
+71,Valencia,genial atención al cliente,si,1381.25
+33,Barcelona,"me encanta, llegó rápido",si,933.96
+28,Sevilla,"perfecto, tal y como esperaba",si,699.76
+51,Madrid,"perfecto, tal y como esperaba",si,1251.2
+67,Valencia,"perfecto, tal y como esperaba",si,1392.45
+49,Valencia,funciona de maravilla,si,895.67
+26,Madrid,caro para lo que es,si,977.35
+34,Bilbao,"me encanta, llegó rápido",no,591.93
+62,Barcelona,"bien, aunque tardó un poco",si,1107.7
+62,Valencia,"bien, aunque tardó un poco",si,1149.01
+29,Madrid,funciona de maravilla,si,933.21
+25,Madrid,caro para lo que es,si,949.69
+32,Barcelona,"bien, aunque tardó un poco",si,678.99
+19,Valencia,caro para lo que es,no,495.74
+51,Madrid,"perfecto, tal y como esperaba",si,1230.67
+39,Valencia,"no funciona, quiero devolverlo",no,668.38
+70,Valencia,funciona de maravilla,no,1063.05
+40,Barcelona,llegó roto y tarde,no,726.2
+41,Madrid,pésima atención,si,1178.21
+32,Barcelona,genial atención al cliente,si,947.34
+58,Madrid,llegó roto y tarde,no,1157.94
+35,Bilbao,"me encanta, llegó rápido",si,894.56
+57,Madrid,genial atención al cliente,si,1335.9
+25,Sevilla,"me encanta, llegó rápido",si,772.61
+56,Bilbao,funciona de maravilla,no,777.67
+25,Bilbao,genial atención al cliente,si,740.43
+54,Sevilla,"bien, aunque tardó un poco",si,951.35
+57,Bilbao,funciona de maravilla,si,1090.08
+63,Sevilla,funciona de maravilla,si,1059.56
+19,Barcelona,funciona de maravilla,si,698.51
+42,Bilbao,"muy buena calidad, repetiría",si,992.18
+53,Sevilla,"muy buena calidad, repetiría",si,1040.94
+36,Madrid,llegó roto y tarde,no,723.8
+60,Madrid,"perfecto, tal y como esperaba",si,1324.31
+65,Madrid,"bien, aunque tardó un poco",si,1426.69
+39,Sevilla,funciona de maravilla,si,871.77
+72,Sevilla,"bien, aunque tardó un poco",no,1125.89
+48,Sevilla,"bien, aunque tardó un poco",no,584.09
+26,Valencia,funciona de maravilla,no,381.42
+54,Barcelona,funciona de maravilla,si,1049.78
+56,Madrid,genial atención al cliente,si,1304.33
+40,Valencia,"bien, aunque tardó un poco",si,1002.48
+38,Madrid,pésima atención,no,756.55
+52,Sevilla,pésima atención,no,820.05
+55,Barcelona,"perfecto, tal y como esperaba",si,1217.42
+33,Sevilla,"me encanta, llegó rápido",si,824.77
+19,Madrid,"perfecto, tal y como esperaba",si,998.94
+52,Bilbao,caro para lo que es,no,707.82
+64,Valencia,funciona de maravilla,si,1178.71
+18,Madrid,"no funciona, quiero devolverlo",si,787.39
+50,Valencia,"mala calidad, no lo recomiendo",no,900.52
+49,Valencia,funciona de maravilla,si,896.36
+39,Bilbao,"perfecto, tal y como esperaba",no,526.08
+70,Sevilla,"no funciona, quiero devolverlo",si,1491.63
+62,Sevilla,pésima atención,no,827.76
+70,Bilbao,genial atención al cliente,si,1218.48
+29,Madrid,"no funciona, quiero devolverlo",no,595.7
+64,Madrid,"me encanta, llegó rápido",no,1069.97
+37,Bilbao,"me encanta, llegó rápido",si,792.19
+30,Barcelona,"perfecto, tal y como esperaba",si,748.75
+73,Bilbao,"mala calidad, no lo recomiendo",si,1291.47
+28,Bilbao,"me encanta, llegó rápido",no,507.58
+22,Barcelona,pésima atención,no,304.03
+21,Madrid,"mala calidad, no lo recomiendo",no,507.47
+63,Barcelona,"perfecto, tal y como esperaba",si,1096.6
+55,Madrid,genial atención al cliente,si,1195.39
+19,Madrid,"me encanta, llegó rápido",si,774.59
+33,Barcelona,"muy buena calidad, repetiría",si,887.21
+38,Madrid,"no funciona, quiero devolverlo",no,752.88
+74,Valencia,"bien, aunque tardó un poco",no,1067.91
+42,Bilbao,"bien, aunque tardó un poco",si,812.75
+33,Madrid,"muy buena calidad, repetiría",si,1059.9
+18,Sevilla,"perfecto, tal y como esperaba",si,588.81
+43,Madrid,"no funciona, quiero devolverlo",no,849.38
+53,Barcelona,"perfecto, tal y como esperaba",si,1087.72
+60,Madrid,"bien, aunque tardó un poco",si,1391.26
+26,Madrid,"muy buena calidad, repetiría",si,877.55
+68,Barcelona,"bien, aunque tardó un poco",si,1235.61
+43,Valencia,"no funciona, quiero devolverlo",no,756.38
+32,Valencia,"no funciona, quiero devolverlo",no,505.22
+56,Valencia,"muy buena calidad, repetiría",si,1043.23
+26,Madrid,"perfecto, tal y como esperaba",no,716.15
+65,Valencia,"muy buena calidad, repetiría",si,1200.36
+23,Barcelona,"mala calidad, no lo recomiendo",no,499.8
+60,Madrid,funciona de maravilla,si,1372.78
+63,Sevilla,"bien, aunque tardó un poco",si,1153.71
+43,Sevilla,genial atención al cliente,si,991.91
+73,Barcelona,"no funciona, quiero devolverlo",no,862.4
+61,Sevilla,"bien, aunque tardó un poco",no,863.05
+72,Valencia,"muy buena calidad, repetiría",si,1256.59
+36,Madrid,"muy buena calidad, repetiría",si,1076.65
+20,Bilbao,"perfecto, tal y como esperaba",si,667.64
+27,Valencia,"bien, aunque tardó un poco",no,441.5
+71,Barcelona,"perfecto, tal y como esperaba",si,1263.55
+45,Bilbao,"bien, aunque tardó un poco",si,984.63
+72,Bilbao,"muy buena calidad, repetiría",no,1037.09
+61,Madrid,"perfecto, tal y como esperaba",si,1381.9
+62,Valencia,"mala calidad, no lo recomiendo",no,860.04
+35,Bilbao,genial atención al cliente,si,801.73
+50,Valencia,"muy buena calidad, repetiría",si,1075.77
+45,Bilbao,pésima atención,no,691.79
+62,Bilbao,"bien, aunque tardó un poco",si,1170.15
+33,Bilbao,"muy buena calidad, repetiría",si,794.35
+30,Sevilla,genial atención al cliente,si,874.2
+60,Valencia,funciona de maravilla,si,1154.64
+59,Sevilla,"bien, aunque tardó un poco",no,818.1
+27,Bilbao,"me encanta, llegó rápido",si,644.91
+28,Barcelona,genial atención al cliente,si,745.61
+71,Barcelona,"perfecto, tal y como esperaba",si,1278.25
+75,Sevilla,"no funciona, quiero devolverlo",si,1352.0
+46,Madrid,funciona de maravilla,si,1170.37
+22,Madrid,genial atención al cliente,si,950.81
+23,Sevilla,llegó roto y tarde,no,303.22
+49,Barcelona,"no funciona, quiero devolverlo",no,579.5
+23,Sevilla,"bien, aunque tardó un poco",no,389.59
+23,Barcelona,genial atención al cliente,no,315.44
+71,Barcelona,"bien, aunque tardó un poco",si,1134.1
+61,Barcelona,"perfecto, tal y como esperaba",si,1154.94
+65,Bilbao,"perfecto, tal y como esperaba",si,1197.27
+53,Sevilla,llegó roto y tarde,no,855.38
+20,Madrid,"bien, aunque tardó un poco",si,868.85
+31,Valencia,"perfecto, tal y como esperaba",si,836.72
+56,Bilbao,"muy buena calidad, repetiría",no,866.7
+43,Madrid,pésima atención,no,940.14
+30,Barcelona,funciona de maravilla,no,596.45
+45,Barcelona,funciona de maravilla,si,879.02
+63,Valencia,"me encanta, llegó rápido",no,830.73
+75,Barcelona,caro para lo que es,si,1220.68
+61,Sevilla,funciona de maravilla,si,1142.3
+52,Barcelona,caro para lo que es,no,853.51
+23,Madrid,"bien, aunque tardó un poco",no,595.68
+41,Valencia,"perfecto, tal y como esperaba",no,741.58
+51,Madrid,"bien, aunque tardó un poco",no,930.07
+60,Bilbao,genial atención al cliente,si,1180.97
+41,Bilbao,"perfecto, tal y como esperaba",si,980.02
+74,Barcelona,"no funciona, quiero devolverlo",si,1371.2
+59,Madrid,"bien, aunque tardó un poco",si,1256.57
+32,Bilbao,caro para lo que es,si,840.84
+55,Bilbao,"me encanta, llegó rápido",si,1123.36
+50,Bilbao,"me encanta, llegó rápido",si,1009.17
+58,Bilbao,genial atención al cliente,si,944.22
+30,Bilbao,"no funciona, quiero devolverlo",si,752.34
+67,Bilbao,"perfecto, tal y como esperaba",si,1374.22
+31,Valencia,genial atención al cliente,si,854.27
+74,Madrid,caro para lo que es,no,1335.02
+40,Barcelona,"bien, aunque tardó un poco",si,1015.22
+61,Madrid,"perfecto, tal y como esperaba",no,984.76
+40,Valencia,"me encanta, llegó rápido",si,921.93
+40,Bilbao,"me encanta, llegó rápido",si,1037.02
+34,Sevilla,funciona de maravilla,si,803.77
+46,Madrid,llegó roto y tarde,no,918.04
+53,Sevilla,"mala calidad, no lo recomiendo",no,737.36
+55,Sevilla,"perfecto, tal y como esperaba",si,1122.65
+39,Barcelona,"me encanta, llegó rápido",si,913.78
+69,Madrid,"bien, aunque tardó un poco",si,1443.77
+48,Barcelona,"mala calidad, no lo recomiendo",no,653.83
+73,Bilbao,funciona de maravilla,si,1361.6
+55,Bilbao,"perfecto, tal y como esperaba",si,1275.7
+64,Valencia,"perfecto, tal y como esperaba",si,1189.54
+48,Sevilla,funciona de maravilla,si,1092.5
+20,Barcelona,genial atención al cliente,no,376.24
+34,Sevilla,"muy buena calidad, repetiría",si,951.18
+62,Madrid,llegó roto y tarde,no,1189.99
+58,Bilbao,"no funciona, quiero devolverlo",no,746.8
+68,Barcelona,"bien, aunque tardó un poco",no,1150.71
+39,Sevilla,"perfecto, tal y como esperaba",si,1007.81
+73,Bilbao,"bien, aunque tardó un poco",no,989.17
+68,Valencia,"muy buena calidad, repetiría",si,1326.34
+40,Barcelona,"bien, aunque tardó un poco",si,846.86
+54,Sevilla,"mala calidad, no lo recomiendo",no,823.22
+37,Sevilla,"bien, aunque tardó un poco",si,961.42
+30,Bilbao,"no funciona, quiero devolverlo",no,482.04
+55,Sevilla,"bien, aunque tardó un poco",no,665.0
+22,Valencia,"perfecto, tal y como esperaba",si,784.17
+52,Madrid,"mala calidad, no lo recomiendo",no,958.13
+43,Valencia,funciona de maravilla,si,912.14
+59,Madrid,"muy buena calidad, repetiría",si,1331.81
+69,Bilbao,"mala calidad, no lo recomiendo",si,1258.72
+35,Bilbao,"perfecto, tal y como esperaba",no,618.9
+38,Madrid,"bien, aunque tardó un poco",no,780.26
+69,Sevilla,"me encanta, llegó rápido",si,1372.07
+67,Valencia,pésima atención,no,1011.4
+73,Madrid,"bien, aunque tardó un poco",si,1553.08
+57,Sevilla,"mala calidad, no lo recomiendo",si,1131.87
+27,Bilbao,"perfecto, tal y como esperaba",no,385.84
+55,Bilbao,funciona de maravilla,si,1156.16
+39,Barcelona,"bien, aunque tardó un poco",no,597.92
+59,Sevilla,"bien, aunque tardó un poco",no,860.85
+47,Bilbao,"perfecto, tal y como esperaba",si,1021.29
+48,Madrid,"no funciona, quiero devolverlo",no,933.95
+27,Barcelona,"me encanta, llegó rápido",si,745.05
+52,Bilbao,"perfecto, tal y como esperaba",si,1045.18
+56,Sevilla,"bien, aunque tardó un poco",no,907.68
+51,Madrid,genial atención al cliente,si,1152.52
+73,Valencia,genial atención al cliente,si,1257.44
+75,Madrid,"me encanta, llegó rápido",si,1567.56
+69,Valencia,"mala calidad, no lo recomiendo",no,902.42
+42,Barcelona,"bien, aunque tardó un poco",si,921.74
+45,Barcelona,genial atención al cliente,si,947.95
+49,Barcelona,pésima atención,no,685.38
+73,Sevilla,"perfecto, tal y como esperaba",no,1011.41
+49,Barcelona,funciona de maravilla,si,1108.3
+46,Barcelona,"muy buena calidad, repetiría",si,1079.58
+20,Valencia,"perfecto, tal y como esperaba",si,585.1
+61,Madrid,llegó roto y tarde,no,1127.44
+50,Sevilla,"bien, aunque tardó un poco",si,1100.5
+43,Madrid,"bien, aunque tardó un poco",si,1131.3
+75,Madrid,"bien, aunque tardó un poco",si,1388.31
+62,Madrid,"muy buena calidad, repetiría",si,1283.58
+64,Madrid,"me encanta, llegó rápido",si,1361.87
+74,Madrid,"muy buena calidad, repetiría",si,1532.33
+32,Bilbao,funciona de maravilla,si,833.09
+25,Bilbao,"me encanta, llegó rápido",si,717.43
+74,Barcelona,"mala calidad, no lo recomiendo",no,1083.16
+18,Sevilla,"muy buena calidad, repetiría",si,584.19
+53,Sevilla,"me encanta, llegó rápido",si,1081.5
+59,Valencia,"bien, aunque tardó un poco",si,943.83
+65,Sevilla,genial atención al cliente,si,1365.21
+42,Barcelona,genial atención al cliente,si,1010.65
+58,Madrid,"perfecto, tal y como esperaba",si,1184.69
+62,Bilbao,"mala calidad, no lo recomiendo",no,876.36
+57,Madrid,"bien, aunque tardó un poco",no,1004.83
+53,Sevilla,"bien, aunque tardó un poco",no,700.44
+18,Valencia,caro para lo que es,no,561.63
+39,Bilbao,"bien, aunque tardó un poco",si,959.49
+40,Madrid,funciona de maravilla,si,973.99
+60,Sevilla,"bien, aunque tardó un poco",si,1188.42
+34,Sevilla,"bien, aunque tardó un poco",no,666.61
+40,Bilbao,"muy buena calidad, repetiría",si,1053.26
+41,Bilbao,"perfecto, tal y como esperaba",si,996.12
+33,Barcelona,"muy buena calidad, repetiría",si,750.79
+75,Madrid,genial atención al cliente,si,1434.13
+25,Valencia,"me encanta, llegó rápido",si,672.1
+51,Bilbao,"perfecto, tal y como esperaba",si,1150.62
+43,Sevilla,pésima atención,no,580.08
+29,Bilbao,"perfecto, tal y como esperaba",si,701.0
+49,Bilbao,caro para lo que es,no,695.97
+19,Bilbao,"me encanta, llegó rápido",si,744.15
+55,Barcelona,"perfecto, tal y como esperaba",si,1107.78
+46,Madrid,"me encanta, llegó rápido",si,1264.79
+30,Barcelona,funciona de maravilla,si,844.91
+63,Valencia,"no funciona, quiero devolverlo",si,1029.38
+44,Valencia,"no funciona, quiero devolverlo",no,689.12
+26,Bilbao,"bien, aunque tardó un poco",si,917.35
+55,Sevilla,"me encanta, llegó rápido",si,1186.15
+43,Bilbao,"bien, aunque tardó un poco",si,1007.83
+66,Madrid,genial atención al cliente,si,1416.02
+48,Barcelona,pésima atención,no,644.4
+26,Bilbao,"muy buena calidad, repetiría",no,457.14
+20,Sevilla,genial atención al cliente,si,609.06
+25,Madrid,llegó roto y tarde,si,977.6
+66,Barcelona,"bien, aunque tardó un poco",si,1262.51
+30,Sevilla,"bien, aunque tardó un poco",si,807.99
+26,Valencia,"mala calidad, no lo recomiendo",no,307.9
+38,Sevilla,"muy buena calidad, repetiría",si,969.95
+34,Madrid,"perfecto, tal y como esperaba",si,1053.44
+53,Valencia,"me encanta, llegó rápido",si,1064.86
+42,Valencia,"mala calidad, no lo recomiendo",no,710.66
+26,Madrid,genial atención al cliente,si,892.13
+27,Sevilla,pésima atención,no,369.32
+63,Bilbao,llegó roto y tarde,no,825.73
+54,Sevilla,genial atención al cliente,si,1081.07
+36,Barcelona,caro para lo que es,no,519.32
+64,Valencia,"muy buena calidad, repetiría",si,1165.67
+45,Madrid,"me encanta, llegó rápido",si,1226.87
+18,Bilbao,"mala calidad, no lo recomiendo",no,279.75
+61,Sevilla,"mala calidad, no lo recomiendo",no,990.94
+31,Bilbao,llegó roto y tarde,si,963.86
+21,Valencia,"bien, aunque tardó un poco",si,803.07
+27,Madrid,"muy buena calidad, repetiría",no,606.12
+71,Valencia,funciona de maravilla,si,1338.63
+64,Barcelona,funciona de maravilla,si,1098.13
+71,Barcelona,"muy buena calidad, repetiría",si,1285.92
+42,Barcelona,caro para lo que es,no,667.05
+62,Madrid,"mala calidad, no lo recomiendo",si,1284.94
+25,Madrid,"muy buena calidad, repetiría",no,701.44
+59,Bilbao,"perfecto, tal y como esperaba",si,1296.65
+74,Madrid,"perfecto, tal y como esperaba",si,1553.55
+56,Bilbao,"mala calidad, no lo recomiendo",si,987.64
+66,Barcelona,funciona de maravilla,si,1267.23
+56,Madrid,"mala calidad, no lo recomiendo",no,1007.79
+39,Sevilla,"bien, aunque tardó un poco",si,896.66
+41,Barcelona,"me encanta, llegó rápido",si,927.49
+65,Bilbao,genial atención al cliente,si,1143.06
+47,Madrid,"me encanta, llegó rápido",si,1108.46
+44,Bilbao,"bien, aunque tardó un poco",no,742.21
+60,Barcelona,"me encanta, llegó rápido",si,1094.55
+73,Valencia,"me encanta, llegó rápido",si,1459.97
+74,Barcelona,funciona de maravilla,si,1269.51
+33,Barcelona,"no funciona, quiero devolverlo",si,827.93
+41,Barcelona,"muy buena calidad, repetiría",si,1050.08
+52,Bilbao,llegó roto y tarde,si,1003.88
+21,Valencia,"mala calidad, no lo recomiendo",no,380.4
+66,Barcelona,"me encanta, llegó rápido",si,1188.46
+45,Valencia,funciona de maravilla,no,715.94
+55,Barcelona,funciona de maravilla,si,1088.68
+63,Madrid,"perfecto, tal y como esperaba",no,1129.08
+57,Barcelona,pésima atención,no,831.52
+55,Barcelona,genial atención al cliente,si,1114.67
+68,Barcelona,"muy buena calidad, repetiría",si,1246.06
+27,Sevilla,"mala calidad, no lo recomiendo",no,424.86
+22,Madrid,pésima atención,no,498.38
+51,Sevilla,"bien, aunque tardó un poco",no,910.31
+21,Sevilla,"bien, aunque tardó un poco",no,463.59
+40,Bilbao,"bien, aunque tardó un poco",si,942.95
+34,Sevilla,"bien, aunque tardó un poco",no,465.22
+55,Barcelona,funciona de maravilla,si,1048.3
+52,Madrid,"perfecto, tal y como esperaba",si,1468.16
+66,Barcelona,funciona de maravilla,si,1249.81
+61,Madrid,"bien, aunque tardó un poco",si,1474.86
+61,Sevilla,llegó roto y tarde,no,898.2
+68,Sevilla,pésima atención,no,1084.34
+68,Sevilla,"me encanta, llegó rápido",si,1422.44
+48,Valencia,"muy buena calidad, repetiría",si,976.24
+39,Bilbao,genial atención al cliente,si,869.32
+23,Sevilla,genial atención al cliente,si,680.7
+60,Bilbao,"bien, aunque tardó un poco",no,815.84
+75,Barcelona,"muy buena calidad, repetiría",si,1294.36
+41,Barcelona,funciona de maravilla,si,1091.96
+37,Valencia,funciona de maravilla,si,756.61
+30,Barcelona,"mala calidad, no lo recomiendo",si,857.78
+54,Sevilla,caro para lo que es,no,834.46
+65,Bilbao,"perfecto, tal y como esperaba",no,914.04
+57,Sevilla,"perfecto, tal y como esperaba",si,1106.51
+37,Valencia,llegó roto y tarde,no,672.41
+41,Madrid,"bien, aunque tardó un poco",si,1090.27
+25,Bilbao,funciona de maravilla,si,850.16
+65,Valencia,"muy buena calidad, repetiría",si,1148.31
+18,Sevilla,funciona de maravilla,si,387.44
+29,Bilbao,"mala calidad, no lo recomiendo",no,484.0
+36,Bilbao,genial atención al cliente,si,796.11
+61,Valencia,"perfecto, tal y como esperaba",si,1065.63
+62,Sevilla,genial atención al cliente,si,1259.22
+40,Barcelona,"me encanta, llegó rápido",si,803.72
+28,Sevilla,"no funciona, quiero devolverlo",no,574.99
+42,Sevilla,"no funciona, quiero devolverlo",no,595.62
+75,Valencia,genial atención al cliente,si,1250.73
+41,Valencia,genial atención al cliente,si,1011.23
+35,Madrid,genial atención al cliente,si,988.05
+28,Sevilla,funciona de maravilla,si,785.35
+48,Bilbao,llegó roto y tarde,no,713.94
+43,Bilbao,llegó roto y tarde,no,740.98
+34,Valencia,"bien, aunque tardó un poco",no,489.68
+41,Sevilla,caro para lo que es,no,611.68
+24,Bilbao,"bien, aunque tardó un poco",no,490.43
+59,Barcelona,"bien, aunque tardó un poco",no,902.09
+25,Valencia,"bien, aunque tardó un poco",si,792.98
+49,Sevilla,"muy buena calidad, repetiría",si,969.51
+52,Bilbao,"perfecto, tal y como esperaba",si,1122.61
+22,Valencia,caro para lo que es,si,768.14
+60,Barcelona,funciona de maravilla,si,1151.33
+61,Barcelona,"muy buena calidad, repetiría",si,1042.94
+50,Madrid,"bien, aunque tardó un poco",no,1131.33
+42,Sevilla,"bien, aunque tardó un poco",si,919.27
+42,Bilbao,caro para lo que es,no,578.54
+56,Barcelona,"no funciona, quiero devolverlo",no,763.58
+61,Bilbao,"no funciona, quiero devolverlo",no,977.52
+25,Sevilla,"muy buena calidad, repetiría",si,764.09
+46,Sevilla,funciona de maravilla,si,865.36
+20,Bilbao,"muy buena calidad, repetiría",no,340.89
+36,Sevilla,"mala calidad, no lo recomiendo",no,610.5
+31,Sevilla,caro para lo que es,no,661.2
+63,Madrid,funciona de maravilla,si,1397.23
+58,Sevilla,pésima atención,no,922.99
+42,Bilbao,"bien, aunque tardó un poco",no,831.91
+69,Sevilla,"no funciona, quiero devolverlo",no,782.86
+22,Valencia,"bien, aunque tardó un poco",si,795.06
+30,Sevilla,"muy buena calidad, repetiría",no,434.26
+36,Barcelona,"me encanta, llegó rápido",si,832.8
+63,Barcelona,"bien, aunque tardó un poco",no,925.98
+71,Sevilla,"bien, aunque tardó un poco",no,980.09
+22,Sevilla,"bien, aunque tardó un poco",si,588.33
+64,Bilbao,"muy buena calidad, repetiría",si,1154.12
+40,Sevilla,"bien, aunque tardó un poco",si,902.18
+40,Valencia,pésima atención,no,640.43
+72,Barcelona,genial atención al cliente,si,1241.43
+23,Sevilla,"mala calidad, no lo recomiendo",no,483.63
+34,Bilbao,"bien, aunque tardó un poco",si,778.65
+19,Barcelona,caro para lo que es,no,258.22
+42,Barcelona,"mala calidad, no lo recomiendo",no,704.28
+26,Madrid,funciona de maravilla,si,954.16
+71,Madrid,caro para lo que es,si,1509.47
+52,Madrid,caro para lo que es,no,1043.2
+58,Barcelona,"perfecto, tal y como esperaba",si,1085.23
+42,Madrid,"muy buena calidad, repetiría",si,1057.08
+58,Valencia,"bien, aunque tardó un poco",no,884.35
+21,Valencia,"bien, aunque tardó un poco",si,828.83
+48,Valencia,genial atención al cliente,no,717.96
+56,Valencia,"muy buena calidad, repetiría",si,1225.33
+65,Barcelona,llegó roto y tarde,no,933.18
+33,Madrid,llegó roto y tarde,no,770.55
+33,Barcelona,funciona de maravilla,no,551.99
+58,Bilbao,"mala calidad, no lo recomiendo",no,756.52
+24,Madrid,"muy buena calidad, repetiría",si,956.29
+57,Bilbao,genial atención al cliente,si,1138.66
+72,Madrid,funciona de maravilla,si,1511.3
+53,Bilbao,caro para lo que es,no,809.6
+52,Bilbao,"me encanta, llegó rápido",si,1086.52
+53,Barcelona,genial atención al cliente,si,1118.17
+65,Barcelona,caro para lo que es,no,1051.36
+23,Bilbao,"me encanta, llegó rápido",si,706.65
+72,Madrid,"perfecto, tal y como esperaba",si,1359.45
+66,Sevilla,"perfecto, tal y como esperaba",si,1243.11
+22,Madrid,funciona de maravilla,si,904.62
+31,Bilbao,funciona de maravilla,si,772.87
+66,Madrid,"bien, aunque tardó un poco",no,1117.16
+64,Madrid,genial atención al cliente,no,1126.48
+57,Sevilla,"perfecto, tal y como esperaba",si,1108.51
+68,Sevilla,genial atención al cliente,no,1037.65
+59,Valencia,"no funciona, quiero devolverlo",no,906.51
+35,Barcelona,"perfecto, tal y como esperaba",si,890.1
+70,Sevilla,"muy buena calidad, repetiría",si,1455.6
+74,Sevilla,llegó roto y tarde,no,1190.37
+45,Sevilla,genial atención al cliente,si,1024.44
+28,Barcelona,funciona de maravilla,si,791.66
+51,Madrid,llegó roto y tarde,no,1140.53
+63,Sevilla,"mala calidad, no lo recomiendo",si,1121.18
+28,Sevilla,"no funciona, quiero devolverlo",no,415.29
+19,Madrid,"no funciona, quiero devolverlo",no,491.95
+65,Bilbao,llegó roto y tarde,si,1150.92
+62,Valencia,llegó roto y tarde,si,1163.53
+22,Barcelona,"bien, aunque tardó un poco",si,707.05
+50,Sevilla,llegó roto y tarde,no,747.51
+62,Barcelona,"me encanta, llegó rápido",si,1274.13
+73,Valencia,"me encanta, llegó rápido",si,1219.14
+24,Barcelona,"no funciona, quiero devolverlo",no,528.7
+57,Madrid,"me encanta, llegó rápido",no,1098.12
+55,Sevilla,"mala calidad, no lo recomiendo",no,908.33
+48,Madrid,"perfecto, tal y como esperaba",no,866.12
+32,Madrid,"mala calidad, no lo recomiendo",si,949.11
+40,Sevilla,"perfecto, tal y como esperaba",si,944.4
+41,Barcelona,"mala calidad, no lo recomiendo",si,882.81
+68,Barcelona,"me encanta, llegó rápido",si,1274.55
+32,Valencia,pésima atención,no,585.83
+34,Madrid,"perfecto, tal y como esperaba",si,1059.86
+46,Valencia,"bien, aunque tardó un poco",si,1021.45
+49,Madrid,"muy buena calidad, repetiría",si,1309.11
+21,Madrid,genial atención al cliente,si,856.78
+48,Barcelona,llegó roto y tarde,no,634.13
+31,Bilbao,pésima atención,no,516.62
+25,Madrid,"mala calidad, no lo recomiendo",no,555.25
+38,Barcelona,genial atención al cliente,si,893.1
+47,Barcelona,"perfecto, tal y como esperaba",si,1067.02
+68,Sevilla,genial atención al cliente,si,1303.48
+48,Sevilla,"bien, aunque tardó un poco",si,1091.13
+59,Valencia,"bien, aunque tardó un poco",no,698.07
+32,Valencia,"perfecto, tal y como esperaba",no,622.44
+38,Madrid,"bien, aunque tardó un poco",no,920.08
+29,Barcelona,"bien, aunque tardó un poco",si,846.69
+20,Sevilla,"mala calidad, no lo recomiendo",si,717.56
+37,Sevilla,genial atención al cliente,si,941.48
+41,Valencia,funciona de maravilla,si,949.53
+72,Valencia,"mala calidad, no lo recomiendo",no,1045.94
+37,Valencia,"perfecto, tal y como esperaba",si,978.36
+20,Valencia,"bien, aunque tardó un poco",si,766.62
+28,Barcelona,funciona de maravilla,no,497.13
+69,Sevilla,caro para lo que es,no,967.63
+33,Bilbao,"muy buena calidad, repetiría",si,803.71
+26,Bilbao,"me encanta, llegó rápido",si,803.44
+23,Bilbao,"no funciona, quiero devolverlo",no,498.92
+74,Bilbao,"bien, aunque tardó un poco",no,1015.34
+44,Madrid,"me encanta, llegó rápido",si,1367.57
+19,Sevilla,"muy buena calidad, repetiría",si,735.34
+51,Valencia,"bien, aunque tardó un poco",no,701.28
+63,Bilbao,genial atención al cliente,si,1147.99
+69,Sevilla,"mala calidad, no lo recomiendo",no,888.94
+45,Madrid,genial atención al cliente,si,1241.22
+34,Barcelona,"perfecto, tal y como esperaba",si,969.6
+61,Madrid,"bien, aunque tardó un poco",no,964.42
+69,Madrid,"bien, aunque tardó un poco",si,1499.15
+59,Barcelona,"muy buena calidad, repetiría",si,1192.21
+31,Bilbao,"bien, aunque tardó un poco",si,817.29
+32,Sevilla,"bien, aunque tardó un poco",no,457.82
+32,Barcelona,funciona de maravilla,no,536.71
+26,Valencia,pésima atención,no,295.89
+54,Bilbao,genial atención al cliente,si,1003.46
+38,Barcelona,"bien, aunque tardó un poco",no,584.74
+41,Madrid,caro para lo que es,no,799.64
+59,Barcelona,"mala calidad, no lo recomiendo",no,751.84
+59,Sevilla,pésima atención,si,1272.18
+72,Bilbao,funciona de maravilla,si,1188.41
+35,Madrid,"mala calidad, no lo recomiendo",si,1042.05
+23,Barcelona,"perfecto, tal y como esperaba",si,839.85
+33,Madrid,llegó roto y tarde,si,963.95
+30,Barcelona,"no funciona, quiero devolverlo",si,774.52
+48,Sevilla,"perfecto, tal y como esperaba",si,1101.21
+28,Sevilla,"bien, aunque tardó un poco",si,827.94
+73,Sevilla,"muy buena calidad, repetiría",si,1318.97
+56,Bilbao,"bien, aunque tardó un poco",no,762.8
+19,Barcelona,pésima atención,si,709.19
+24,Madrid,"bien, aunque tardó un poco",si,852.09
+70,Barcelona,pésima atención,no,1016.63
+54,Valencia,funciona de maravilla,si,1130.67
+47,Barcelona,caro para lo que es,no,863.62
+52,Sevilla,"bien, aunque tardó un poco",no,868.89
+31,Valencia,"mala calidad, no lo recomiendo",no,536.12
+37,Sevilla,pésima atención,si,914.02
+63,Sevilla,"perfecto, tal y como esperaba",si,1057.49
+21,Bilbao,"perfecto, tal y como esperaba",si,656.35
+58,Barcelona,"me encanta, llegó rápido",si,1142.05
+68,Bilbao,"bien, aunque tardó un poco",no,945.37
+67,Madrid,pésima atención,si,1357.99
+45,Valencia,funciona de maravilla,si,1002.31
+48,Valencia,pésima atención,no,794.93
+67,Sevilla,genial atención al cliente,no,1108.04
+26,Madrid,caro para lo que es,no,756.88
+26,Madrid,"perfecto, tal y como esperaba",si,876.18
+60,Sevilla,pésima atención,si,1039.13
+62,Madrid,llegó roto y tarde,no,1061.64
+26,Bilbao,"mala calidad, no lo recomiendo",si,894.85
+70,Bilbao,"mala calidad, no lo recomiendo",no,1052.81
+45,Sevilla,genial atención al cliente,si,1110.79
+53,Madrid,"bien, aunque tardó un poco",si,1360.63
+29,Bilbao,pésima atención,no,446.77
+63,Barcelona,"muy buena calidad, repetiría",no,986.18
+73,Bilbao,"perfecto, tal y como esperaba",si,1278.93
+50,Valencia,caro para lo que es,no,728.67
+65,Sevilla,llegó roto y tarde,no,974.42
+70,Madrid,llegó roto y tarde,no,1204.29
+20,Madrid,"no funciona, quiero devolverlo",no,530.4
+70,Sevilla,caro para lo que es,no,943.02
+25,Barcelona,"bien, aunque tardó un poco",si,812.26
+67,Bilbao,"bien, aunque tardó un poco",no,1035.64
+64,Barcelona,"no funciona, quiero devolverlo",no,687.5
+50,Sevilla,"muy buena calidad, repetiría",si,1058.1
+60,Madrid,"perfecto, tal y como esperaba",si,1496.19
+74,Barcelona,"bien, aunque tardó un poco",no,868.27
+68,Bilbao,pésima atención,no,919.45
+68,Valencia,"mala calidad, no lo recomiendo",no,956.25
+22,Madrid,"me encanta, llegó rápido",si,838.93
+32,Sevilla,"bien, aunque tardó un poco",si,984.05
+58,Valencia,genial atención al cliente,si,1197.42
+37,Bilbao,"bien, aunque tardó un poco",si,963.49
+40,Bilbao,caro para lo que es,no,518.79
+22,Valencia,"bien, aunque tardó un poco",si,721.85
+52,Sevilla,llegó roto y tarde,no,828.13
+59,Bilbao,genial atención al cliente,si,1199.93
+23,Barcelona,"bien, aunque tardó un poco",si,732.27
+40,Madrid,"me encanta, llegó rápido",si,1162.07
+65,Valencia,"me encanta, llegó rápido",si,1392.62
+44,Barcelona,funciona de maravilla,si,972.26
+52,Bilbao,funciona de maravilla,si,1022.87
+42,Bilbao,llegó roto y tarde,no,739.59
+66,Madrid,llegó roto y tarde,no,1087.83
+31,Bilbao,"bien, aunque tardó un poco",si,983.49
+50,Valencia,"mala calidad, no lo recomiendo",no,633.37
+27,Valencia,caro para lo que es,no,432.36
+32,Valencia,"me encanta, llegó rápido",si,733.36
+23,Madrid,"mala calidad, no lo recomiendo",no,625.39
+34,Barcelona,funciona de maravilla,si,799.15
+29,Barcelona,llegó roto y tarde,no,497.38
+63,Barcelona,funciona de maravilla,si,1079.76
+21,Valencia,llegó roto y tarde,no,517.8
+53,Valencia,"bien, aunque tardó un poco",si,960.42
+31,Bilbao,"muy buena calidad, repetiría",si,879.49
+73,Valencia,"perfecto, tal y como esperaba",si,1324.74
+28,Barcelona,caro para lo que es,si,747.91
+29,Valencia,funciona de maravilla,si,884.83
+49,Valencia,"mala calidad, no lo recomiendo",no,644.07
+50,Barcelona,genial atención al cliente,si,1066.8
+22,Valencia,"perfecto, tal y como esperaba",si,640.73
+43,Barcelona,funciona de maravilla,si,1064.24
+18,Madrid,"no funciona, quiero devolverlo",no,439.92
+61,Valencia,"mala calidad, no lo recomiendo",no,874.94
+53,Madrid,"perfecto, tal y como esperaba",no,950.66
+38,Bilbao,"muy buena calidad, repetiría",si,833.45
+53,Bilbao,"me encanta, llegó rápido",si,1199.84
+19,Bilbao,genial atención al cliente,si,808.74
+35,Sevilla,caro para lo que es,si,689.51
+58,Valencia,funciona de maravilla,si,1109.25
+56,Bilbao,"no funciona, quiero devolverlo",no,831.22
+69,Bilbao,"perfecto, tal y como esperaba",si,1249.62
+70,Valencia,"me encanta, llegó rápido",si,1338.79
+65,Barcelona,"me encanta, llegó rápido",si,1255.14
+45,Sevilla,"me encanta, llegó rápido",si,1085.65
+23,Barcelona,"bien, aunque tardó un poco",si,692.88
+49,Valencia,"bien, aunque tardó un poco",si,1040.4
+37,Madrid,"me encanta, llegó rápido",si,986.17
+19,Sevilla,llegó roto y tarde,no,340.92
+30,Bilbao,"muy buena calidad, repetiría",si,818.69
+41,Madrid,pésima atención,no,768.86
+48,Madrid,"mala calidad, no lo recomiendo",no,973.05
+28,Barcelona,"bien, aunque tardó un poco",no,483.76
+51,Bilbao,genial atención al cliente,no,734.21
+53,Bilbao,"me encanta, llegó rápido",si,1027.6
+43,Bilbao,caro para lo que es,no,623.0
+51,Barcelona,"muy buena calidad, repetiría",si,1059.2
+69,Bilbao,"no funciona, quiero devolverlo",no,970.84
+44,Barcelona,genial atención al cliente,si,932.07
+55,Bilbao,"muy buena calidad, repetiría",si,1189.06
+35,Barcelona,llegó roto y tarde,no,691.9
+38,Bilbao,"muy buena calidad, repetiría",si,898.93
+54,Bilbao,"me encanta, llegó rápido",si,947.92
+20,Barcelona,pésima atención,si,697.51
+36,Bilbao,"me encanta, llegó rápido",si,1000.29
+24,Valencia,pésima atención,si,810.25
+46,Sevilla,"perfecto, tal y como esperaba",si,1078.36
+64,Sevilla,"perfecto, tal y como esperaba",si,1271.72
+68,Sevilla,funciona de maravilla,si,1350.39
+54,Sevilla,genial atención al cliente,si,1096.89
+61,Valencia,"muy buena calidad, repetiría",no,907.14
+56,Bilbao,"no funciona, quiero devolverlo",no,759.99
+58,Valencia,caro para lo que es,no,935.22
+23,Madrid,llegó roto y tarde,no,644.92
+31,Valencia,llegó roto y tarde,no,512.41
+56,Barcelona,llegó roto y tarde,no,749.27
+59,Barcelona,"mala calidad, no lo recomiendo",no,953.09
+48,Barcelona,"muy buena calidad, repetiría",si,1184.05
+28,Bilbao,"me encanta, llegó rápido",si,718.79
+72,Valencia,genial atención al cliente,si,1241.69
+69,Sevilla,"mala calidad, no lo recomiendo",no,925.36
+51,Barcelona,"bien, aunque tardó un poco",no,687.02
+25,Bilbao,"muy buena calidad, repetiría",si,822.51
+35,Bilbao,funciona de maravilla,si,816.54
+39,Barcelona,pésima atención,si,1137.04
+26,Valencia,genial atención al cliente,si,705.43
+54,Bilbao,"perfecto, tal y como esperaba",si,1109.59
+36,Valencia,"bien, aunque tardó un poco",no,621.5
+62,Sevilla,"muy buena calidad, repetiría",si,1040.46
+60,Barcelona,"perfecto, tal y como esperaba",si,1127.23
+36,Barcelona,pésima atención,no,683.35
+31,Bilbao,"mala calidad, no lo recomiendo",si,828.27
+60,Madrid,"mala calidad, no lo recomiendo",no,1014.88
+18,Sevilla,"perfecto, tal y como esperaba",si,552.21
+38,Bilbao,"no funciona, quiero devolverlo",no,693.35
+70,Barcelona,"muy buena calidad, repetiría",si,1228.63
+75,Barcelona,"perfecto, tal y como esperaba",si,1237.23
+38,Valencia,"me encanta, llegó rápido",si,838.85
+56,Valencia,"perfecto, tal y como esperaba",si,1037.81
+73,Madrid,pésima atención,no,1218.36
+57,Bilbao,"bien, aunque tardó un poco",no,805.59
+75,Sevilla,"mala calidad, no lo recomiendo",si,1382.03
+27,Barcelona,"me encanta, llegó rápido",si,824.66
+54,Madrid,funciona de maravilla,si,1377.86
+66,Madrid,"mala calidad, no lo recomiendo",no,1153.18
+33,Sevilla,pésima atención,si,980.07
+55,Valencia,"me encanta, llegó rápido",si,1130.61
+71,Madrid,"me encanta, llegó rápido",si,1619.33
+56,Barcelona,"perfecto, tal y como esperaba",si,1124.05
+23,Valencia,genial atención al cliente,no,353.26
+33,Barcelona,"me encanta, llegó rápido",si,822.99
+28,Bilbao,"bien, aunque tardó un poco",si,704.51
+59,Barcelona,"no funciona, quiero devolverlo",no,785.76
+24,Bilbao,caro para lo que es,no,434.87
+43,Barcelona,"perfecto, tal y como esperaba",si,947.45
+75,Valencia,genial atención al cliente,si,1320.27
+24,Barcelona,"perfecto, tal y como esperaba",si,810.21
+35,Sevilla,"bien, aunque tardó un poco",si,867.21
+72,Valencia,llegó roto y tarde,si,1078.44
+58,Madrid,"perfecto, tal y como esperaba",si,1280.74
+30,Madrid,pésima atención,no,661.43
+70,Valencia,pésima atención,si,1470.03
+26,Madrid,"bien, aunque tardó un poco",no,783.72
+69,Madrid,"me encanta, llegó rápido",si,1513.55
+32,Bilbao,"mala calidad, no lo recomiendo",no,508.31
+63,Sevilla,"muy buena calidad, repetiría",si,1133.97
+18,Barcelona,"muy buena calidad, repetiría",si,635.64
+73,Sevilla,genial atención al cliente,no,990.79
+23,Barcelona,"no funciona, quiero devolverlo",si,785.03
+55,Sevilla,caro para lo que es,no,844.52
+73,Bilbao,funciona de maravilla,si,1258.42
+31,Valencia,"perfecto, tal y como esperaba",no,507.7
+50,Bilbao,"perfecto, tal y como esperaba",si,1027.39
+19,Valencia,"me encanta, llegó rápido",si,642.61
+52,Sevilla,"bien, aunque tardó un poco",si,1000.88
+48,Barcelona,caro para lo que es,no,751.87
+42,Bilbao,"bien, aunque tardó un poco",si,1014.41
+38,Barcelona,"bien, aunque tardó un poco",no,618.25
+37,Valencia,"bien, aunque tardó un poco",si,809.24
+68,Valencia,"bien, aunque tardó un poco",no,842.7
+41,Madrid,"no funciona, quiero devolverlo",si,1069.65
+56,Bilbao,"no funciona, quiero devolverlo",no,868.15
+69,Barcelona,"bien, aunque tardó un poco",si,1315.0
+49,Madrid,genial atención al cliente,si,1112.57
+20,Barcelona,pésima atención,no,378.84
+27,Barcelona,llegó roto y tarde,no,519.13
+61,Barcelona,"me encanta, llegó rápido",si,1135.09
+67,Sevilla,"no funciona, quiero devolverlo",si,1277.08
+46,Bilbao,"perfecto, tal y como esperaba",si,1081.53
+29,Valencia,llegó roto y tarde,no,491.39
+66,Sevilla,funciona de maravilla,si,1230.64
+55,Bilbao,"mala calidad, no lo recomiendo",no,756.73
+63,Barcelona,funciona de maravilla,si,1236.01
+54,Sevilla,"me encanta, llegó rápido",si,1070.54
+50,Valencia,"perfecto, tal y como esperaba",si,1227.53
+18,Barcelona,"muy buena calidad, repetiría",si,658.38
+59,Valencia,genial atención al cliente,si,1093.33
+53,Sevilla,genial atención al cliente,si,1013.86
+47,Madrid,"muy buena calidad, repetiría",si,1173.65
+56,Valencia,"me encanta, llegó rápido",si,1093.06
+34,Valencia,"no funciona, quiero devolverlo",no,504.28
+18,Madrid,"no funciona, quiero devolverlo",si,879.13
+18,Valencia,"bien, aunque tardó un poco",si,621.76
+63,Barcelona,"me encanta, llegó rápido",si,1268.65
+41,Sevilla,pésima atención,no,596.68
+57,Bilbao,"me encanta, llegó rápido",si,1190.37
+57,Sevilla,caro para lo que es,no,806.62
+61,Madrid,"perfecto, tal y como esperaba",si,1348.17
+32,Valencia,"muy buena calidad, repetiría",si,789.62
+43,Sevilla,genial atención al cliente,si,891.18
+28,Sevilla,genial atención al cliente,no,524.49
+61,Valencia,pésima atención,no,1081.78
+69,Barcelona,"mala calidad, no lo recomiendo",si,1256.61
+59,Bilbao,"muy buena calidad, repetiría",si,1099.91
+60,Bilbao,caro para lo que es,no,931.23
+57,Madrid,"bien, aunque tardó un poco",si,1402.59
+30,Bilbao,caro para lo que es,no,569.81
+65,Sevilla,"perfecto, tal y como esperaba",si,1126.63
+49,Valencia,"me encanta, llegó rápido",si,1016.23
+57,Bilbao,funciona de maravilla,si,1102.89
+64,Barcelona,"muy buena calidad, repetiría",si,1380.2
+19,Madrid,llegó roto y tarde,no,468.83
+71,Valencia,"muy buena calidad, repetiría",si,1257.57
+56,Madrid,"me encanta, llegó rápido",si,1426.41
+19,Bilbao,"bien, aunque tardó un poco",no,360.9
+65,Madrid,pésima atención,no,1192.37
+56,Sevilla,llegó roto y tarde,si,1115.57
+23,Bilbao,"muy buena calidad, repetiría",si,668.86
+42,Bilbao,genial atención al cliente,si,1044.76
+32,Sevilla,funciona de maravilla,si,667.73
+33,Barcelona,"mala calidad, no lo recomiendo",no,617.24
+68,Sevilla,genial atención al cliente,si,1314.4
+19,Bilbao,"bien, aunque tardó un poco",no,343.83
+40,Valencia,pésima atención,no,672.96
+28,Bilbao,"mala calidad, no lo recomiendo",no,392.37
+68,Barcelona,caro para lo que es,no,982.74
+69,Madrid,"me encanta, llegó rápido",si,1400.66
+55,Barcelona,"perfecto, tal y como esperaba",si,1118.59
+34,Barcelona,"bien, aunque tardó un poco",si,957.28
+28,Sevilla,"bien, aunque tardó un poco",no,411.28
+45,Valencia,genial atención al cliente,si,1003.76
+44,Barcelona,"mala calidad, no lo recomiendo",si,1012.2
+59,Valencia,"mala calidad, no lo recomiendo",si,1131.08
+28,Valencia,"bien, aunque tardó un poco",si,635.02
+50,Valencia,"muy buena calidad, repetiría",no,592.25
+59,Bilbao,"perfecto, tal y como esperaba",si,1215.57
+58,Bilbao,"bien, aunque tardó un poco",si,1124.55
+69,Madrid,"no funciona, quiero devolverlo",no,1208.82
+27,Sevilla,"me encanta, llegó rápido",si,871.0
+75,Madrid,"perfecto, tal y como esperaba",si,1588.34
+34,Madrid,"me encanta, llegó rápido",si,1030.43
+41,Barcelona,llegó roto y tarde,no,726.63
+66,Barcelona,"bien, aunque tardó un poco",no,1038.19
+67,Madrid,llegó roto y tarde,no,1231.7
+38,Valencia,genial atención al cliente,si,919.65
+57,Bilbao,caro para lo que es,no,916.1
+67,Bilbao,"mala calidad, no lo recomiendo",no,1035.79
+70,Valencia,"mala calidad, no lo recomiendo",si,1136.6
+47,Bilbao,caro para lo que es,no,735.54
+41,Valencia,"bien, aunque tardó un poco",no,617.48
+49,Barcelona,"mala calidad, no lo recomiendo",no,798.26
+58,Barcelona,"me encanta, llegó rápido",si,1085.55
+60,Sevilla,"perfecto, tal y como esperaba",si,1112.4
+22,Barcelona,llegó roto y tarde,si,706.78
+68,Sevilla,"muy buena calidad, repetiría",si,1362.95
+22,Sevilla,"perfecto, tal y como esperaba",si,800.1
+63,Barcelona,"bien, aunque tardó un poco",no,870.83
+51,Valencia,genial atención al cliente,si,1082.82
+24,Valencia,"mala calidad, no lo recomiendo",no,387.74
+71,Valencia,"perfecto, tal y como esperaba",si,1405.8
+71,Madrid,"perfecto, tal y como esperaba",si,1539.86
+46,Valencia,"mala calidad, no lo recomiendo",no,663.64
+56,Bilbao,"no funciona, quiero devolverlo",si,1169.15
+53,Madrid,pésima atención,si,1250.54
+60,Sevilla,llegó roto y tarde,no,984.91
+43,Sevilla,genial atención al cliente,si,1052.09
+41,Barcelona,"me encanta, llegó rápido",no,675.03
+23,Madrid,"me encanta, llegó rápido",si,972.14
+26,Sevilla,"no funciona, quiero devolverlo",no,402.58
+21,Bilbao,"bien, aunque tardó un poco",no,366.37
+44,Sevilla,"me encanta, llegó rápido",si,884.28
+31,Bilbao,"bien, aunque tardó un poco",no,567.63
+49,Sevilla,"perfecto, tal y como esperaba",si,969.67
+53,Sevilla,llegó roto y tarde,no,805.21
+69,Bilbao,"me encanta, llegó rápido",si,1216.54
+36,Sevilla,funciona de maravilla,si,1020.18
+35,Bilbao,pésima atención,no,627.81
+70,Bilbao,funciona de maravilla,no,968.47
+59,Barcelona,llegó roto y tarde,no,852.24
+41,Sevilla,pésima atención,no,766.61
+47,Barcelona,"bien, aunque tardó un poco",no,730.11
+59,Bilbao,"muy buena calidad, repetiría",no,809.52
+43,Valencia,"bien, aunque tardó un poco",no,622.41
+59,Sevilla,funciona de maravilla,si,1034.05
+43,Barcelona,caro para lo que es,si,1008.94
+47,Madrid,"bien, aunque tardó un poco",no,667.24
+22,Bilbao,"no funciona, quiero devolverlo",no,483.09
+39,Sevilla,"mala calidad, no lo recomiendo",no,562.37
+72,Bilbao,"mala calidad, no lo recomiendo",no,1090.59
+48,Sevilla,"mala calidad, no lo recomiendo",no,664.36
+63,Bilbao,"perfecto, tal y como esperaba",si,1270.88
+23,Sevilla,genial atención al cliente,si,713.76
+32,Valencia,"bien, aunque tardó un poco",si,832.34
+32,Valencia,llegó roto y tarde,si,835.65
+47,Valencia,"muy buena calidad, repetiría",si,961.52
+21,Sevilla,llegó roto y tarde,si,719.63
+66,Bilbao,"bien, aunque tardó un poco",si,1197.17
+43,Barcelona,"no funciona, quiero devolverlo",no,670.19
+43,Barcelona,funciona de maravilla,si,992.48
+39,Bilbao,"perfecto, tal y como esperaba",si,802.91
+54,Sevilla,funciona de maravilla,si,1155.71
+63,Sevilla,caro para lo que es,no,949.11
+46,Valencia,"perfecto, tal y como esperaba",si,1109.09
+29,Madrid,"bien, aunque tardó un poco",si,939.1
+26,Barcelona,"perfecto, tal y como esperaba",si,789.33
+64,Valencia,"mala calidad, no lo recomiendo",si,1284.65
+70,Madrid,pésima atención,si,1652.84
+65,Valencia,"mala calidad, no lo recomiendo",si,1262.0
+72,Barcelona,"mala calidad, no lo recomiendo",no,953.89
+44,Valencia,"me encanta, llegó rápido",si,1073.54
+38,Madrid,"mala calidad, no lo recomiendo",no,847.87
+19,Madrid,pésima atención,no,809.43
+62,Valencia,caro para lo que es,no,843.66
+42,Sevilla,genial atención al cliente,si,1002.17
+52,Bilbao,genial atención al cliente,si,1022.97
+45,Bilbao,caro para lo que es,si,911.14
+48,Sevilla,"bien, aunque tardó un poco",si,928.21
+18,Valencia,caro para lo que es,no,298.43
+47,Valencia,funciona de maravilla,si,960.57
+52,Barcelona,caro para lo que es,no,725.98
+69,Madrid,"bien, aunque tardó un poco",si,1447.43
+57,Valencia,"me encanta, llegó rápido",si,925.63
+63,Sevilla,"perfecto, tal y como esperaba",no,874.85
+66,Barcelona,"perfecto, tal y como esperaba",si,1121.62
+33,Valencia,"bien, aunque tardó un poco",no,438.65
+38,Bilbao,"me encanta, llegó rápido",si,886.37
+33,Valencia,"perfecto, tal y como esperaba",si,895.7
+72,Bilbao,"no funciona, quiero devolverlo",no,1085.71
+19,Bilbao,"me encanta, llegó rápido",si,757.58
+43,Bilbao,"no funciona, quiero devolverlo",no,797.1
+39,Madrid,"no funciona, quiero devolverlo",si,1095.8
+74,Madrid,"mala calidad, no lo recomiendo",no,1232.03
+49,Madrid,"perfecto, tal y como esperaba",si,1238.47
+73,Sevilla,genial atención al cliente,si,1329.55
+58,Bilbao,"no funciona, quiero devolverlo",no,887.71
+29,Sevilla,"mala calidad, no lo recomiendo",no,492.16
+72,Bilbao,funciona de maravilla,si,1272.41
+73,Sevilla,"bien, aunque tardó un poco",no,1014.54
+19,Madrid,"me encanta, llegó rápido",si,865.39
+36,Valencia,pésima atención,no,616.11
+24,Madrid,"muy buena calidad, repetiría",si,987.19
+18,Madrid,"mala calidad, no lo recomiendo",no,745.23
+33,Valencia,pésima atención,no,517.97
+43,Sevilla,genial atención al cliente,si,937.66
+63,Sevilla,"bien, aunque tardó un poco",no,1002.71
+22,Sevilla,"me encanta, llegó rápido",si,581.96
+31,Valencia,"bien, aunque tardó un poco",si,841.17
+57,Madrid,caro para lo que es,no,968.69
+46,Valencia,"me encanta, llegó rápido",si,1016.3
+59,Barcelona,"me encanta, llegó rápido",si,1281.47
+48,Valencia,"no funciona, quiero devolverlo",no,696.75
+58,Madrid,"no funciona, quiero devolverlo",no,1074.85
+44,Bilbao,genial atención al cliente,si,939.96
+67,Bilbao,"muy buena calidad, repetiría",si,1411.39
+29,Sevilla,pésima atención,no,461.82
+35,Bilbao,"mala calidad, no lo recomiendo",no,431.53
+45,Madrid,"muy buena calidad, repetiría",si,1151.06
+23,Madrid,"no funciona, quiero devolverlo",no,511.27
+42,Barcelona,"bien, aunque tardó un poco",si,1060.64
+41,Valencia,caro para lo que es,si,903.72
+25,Bilbao,pésima atención,no,394.92
+58,Barcelona,funciona de maravilla,si,1057.8
+52,Valencia,genial atención al cliente,si,1071.42
+49,Bilbao,"muy buena calidad, repetiría",si,1016.13
+21,Sevilla,"mala calidad, no lo recomiendo",si,713.9
+46,Bilbao,"bien, aunque tardó un poco",si,1140.77
+22,Barcelona,pésima atención,no,470.18
+65,Sevilla,"no funciona, quiero devolverlo",si,1310.27
+59,Valencia,pésima atención,si,1085.89
+43,Sevilla,"perfecto, tal y como esperaba",si,1107.7
+29,Valencia,genial atención al cliente,si,960.15
+66,Barcelona,genial atención al cliente,si,1184.54
+66,Bilbao,"perfecto, tal y como esperaba",si,1195.66
+58,Madrid,funciona de maravilla,si,1258.91
+71,Sevilla,genial atención al cliente,si,1327.91
+37,Valencia,"perfecto, tal y como esperaba",si,769.23
+31,Sevilla,"perfecto, tal y como esperaba",si,915.14
+42,Madrid,"me encanta, llegó rápido",no,640.35
+55,Bilbao,"bien, aunque tardó un poco",no,788.28
+68,Bilbao,"me encanta, llegó rápido",si,1316.17
+48,Barcelona,"bien, aunque tardó un poco",si,1019.32
+66,Barcelona,"bien, aunque tardó un poco",no,1060.23
+57,Barcelona,"muy buena calidad, repetiría",si,1126.94
+37,Valencia,"no funciona, quiero devolverlo",si,841.37
+64,Barcelona,"bien, aunque tardó un poco",si,1200.93
+55,Barcelona,caro para lo que es,no,885.45
+44,Sevilla,"no funciona, quiero devolverlo",no,689.25
+53,Sevilla,"bien, aunque tardó un poco",si,965.98
+18,Barcelona,"muy buena calidad, repetiría",si,684.38
+39,Madrid,"no funciona, quiero devolverlo",no,758.27
+18,Bilbao,"mala calidad, no lo recomiendo",no,290.42
+39,Madrid,"me encanta, llegó rápido",si,1203.4
+55,Valencia,funciona de maravilla,si,1129.39
+39,Valencia,caro para lo que es,no,491.1
+29,Valencia,"muy buena calidad, repetiría",si,880.41
+24,Barcelona,llegó roto y tarde,no,365.85
+30,Bilbao,genial atención al cliente,si,754.51
+60,Madrid,genial atención al cliente,si,1445.83
+51,Valencia,"me encanta, llegó rápido",si,1125.71
+49,Barcelona,"bien, aunque tardó un poco",si,1075.96
+24,Bilbao,"mala calidad, no lo recomiendo",no,403.17
+39,Valencia,genial atención al cliente,si,1017.86
+31,Sevilla,genial atención al cliente,si,852.89
+25,Valencia,caro para lo que es,no,545.64
+66,Madrid,"mala calidad, no lo recomiendo",si,1468.84
+38,Sevilla,caro para lo que es,no,480.61
+20,Sevilla,pésima atención,no,245.98
+37,Bilbao,"mala calidad, no lo recomiendo",no,620.0
+23,Barcelona,pésima atención,no,474.81
+22,Madrid,"me encanta, llegó rápido",si,1033.34
+56,Barcelona,genial atención al cliente,si,1231.67
+34,Sevilla,caro para lo que es,no,515.5
+35,Bilbao,"mala calidad, no lo recomiendo",si,866.47
+27,Madrid,caro para lo que es,no,619.2
+35,Barcelona,"me encanta, llegó rápido",si,756.56
+50,Madrid,"bien, aunque tardó un poco",si,1299.31
+73,Madrid,pésima atención,si,1589.01
+43,Barcelona,"perfecto, tal y como esperaba",si,1089.56
+35,Madrid,"bien, aunque tardó un poco",si,1046.16
+72,Bilbao,funciona de maravilla,si,1341.41
+31,Barcelona,"perfecto, tal y como esperaba",si,825.34
+29,Madrid,"bien, aunque tardó un poco",si,1022.62
+62,Barcelona,"bien, aunque tardó un poco",no,864.17
+61,Bilbao,"me encanta, llegó rápido",si,1149.0
+40,Bilbao,llegó roto y tarde,no,620.15
+25,Sevilla,caro para lo que es,no,364.3
+55,Bilbao,"me encanta, llegó rápido",si,1050.61
+49,Bilbao,"mala calidad, no lo recomiendo",no,649.42
+39,Valencia,"muy buena calidad, repetiría",no,547.69
+43,Barcelona,funciona de maravilla,si,937.66
+23,Valencia,genial atención al cliente,si,676.4
+25,Sevilla,"muy buena calidad, repetiría",si,751.33
+73,Madrid,pésima atención,no,1144.93
+75,Barcelona,"no funciona, quiero devolverlo",no,894.37
+70,Valencia,"mala calidad, no lo recomiendo",si,1337.68
+72,Sevilla,"bien, aunque tardó un poco",si,1161.62
+63,Valencia,pésima atención,no,902.56
+69,Valencia,caro para lo que es,no,948.04
+26,Madrid,genial atención al cliente,no,662.49
+64,Madrid,"muy buena calidad, repetiría",si,1601.84
+54,Sevilla,"muy buena calidad, repetiría",si,1084.7
+64,Madrid,"me encanta, llegó rápido",si,1322.28
+34,Valencia,caro para lo que es,no,546.45
+25,Sevilla,"perfecto, tal y como esperaba",si,767.56
+52,Bilbao,"perfecto, tal y como esperaba",si,1070.89
+35,Valencia,"no funciona, quiero devolverlo",no,676.18
+62,Valencia,funciona de maravilla,si,1209.06
+31,Sevilla,"perfecto, tal y como esperaba",si,861.76
+43,Valencia,"no funciona, quiero devolverlo",no,735.12
+59,Sevilla,"perfecto, tal y como esperaba",si,1109.87
+61,Barcelona,"muy buena calidad, repetiría",si,1304.36
+62,Valencia,"muy buena calidad, repetiría",si,1321.91
+29,Sevilla,"no funciona, quiero devolverlo",no,624.0
+45,Barcelona,"muy buena calidad, repetiría",si,991.88
+24,Sevilla,"muy buena calidad, repetiría",si,886.71
+68,Sevilla,llegó roto y tarde,no,952.64
+62,Bilbao,"me encanta, llegó rápido",no,996.35
+73,Bilbao,genial atención al cliente,si,1340.8
+30,Barcelona,"perfecto, tal y como esperaba",si,660.9
+37,Sevilla,pésima atención,no,637.94
+59,Sevilla,"bien, aunque tardó un poco",no,900.95
+69,Bilbao,"no funciona, quiero devolverlo",no,1009.52
+35,Sevilla,llegó roto y tarde,no,637.57
+54,Barcelona,"no funciona, quiero devolverlo",no,837.89
+33,Barcelona,caro para lo que es,no,495.77
+73,Madrid,"no funciona, quiero devolverlo",si,1522.63
+50,Bilbao,"bien, aunque tardó un poco",si,957.82
+28,Madrid,"bien, aunque tardó un poco",si,1037.13
+38,Barcelona,"mala calidad, no lo recomiendo",si,952.09
+72,Madrid,genial atención al cliente,si,1562.36
+59,Barcelona,"muy buena calidad, repetiría",si,1190.01
+43,Barcelona,funciona de maravilla,si,1001.76
+38,Bilbao,"me encanta, llegó rápido",si,798.65
+47,Madrid,"bien, aunque tardó un poco",no,894.02
+54,Madrid,"muy buena calidad, repetiría",si,1347.91
+44,Madrid,"bien, aunque tardó un poco",si,1128.17
+68,Valencia,"no funciona, quiero devolverlo",no,1090.91
+35,Madrid,"muy buena calidad, repetiría",si,1115.32
+71,Valencia,"perfecto, tal y como esperaba",si,1260.1
+24,Sevilla,"bien, aunque tardó un poco",no,556.51
+51,Valencia,caro para lo que es,no,690.62
+35,Barcelona,"no funciona, quiero devolverlo",no,544.16
+58,Madrid,pésima atención,no,1187.39
+51,Sevilla,genial atención al cliente,si,1097.56
+53,Bilbao,"me encanta, llegó rápido",si,1001.54
+46,Bilbao,"mala calidad, no lo recomiendo",no,522.58
+21,Barcelona,"muy buena calidad, repetiría",si,583.73
+27,Barcelona,"bien, aunque tardó un poco",no,588.74
+54,Valencia,llegó roto y tarde,no,933.5
+61,Sevilla,genial atención al cliente,si,1147.74
+69,Madrid,"bien, aunque tardó un poco",si,1447.96
+56,Bilbao,"bien, aunque tardó un poco",si,1092.53
+75,Valencia,"me encanta, llegó rápido",si,1283.77
+70,Valencia,"bien, aunque tardó un poco",si,1397.85
+49,Madrid,llegó roto y tarde,no,874.19
+34,Valencia,caro para lo que es,no,528.0
+71,Bilbao,caro para lo que es,no,943.03
+72,Barcelona,"me encanta, llegó rápido",no,969.58
+50,Sevilla,"bien, aunque tardó un poco",no,852.21
+32,Barcelona,"no funciona, quiero devolverlo",si,659.78
+36,Madrid,"bien, aunque tardó un poco",si,1100.72
+64,Sevilla,"bien, aunque tardó un poco",no,840.74
+63,Barcelona,"perfecto, tal y como esperaba",si,1176.51
+57,Sevilla,"me encanta, llegó rápido",si,1155.07
+72,Valencia,"no funciona, quiero devolverlo",no,996.04
+25,Sevilla,"perfecto, tal y como esperaba",si,519.55
+42,Bilbao,"no funciona, quiero devolverlo",no,592.53
+70,Sevilla,"me encanta, llegó rápido",si,1401.38
+55,Madrid,"perfecto, tal y como esperaba",si,1496.94
+24,Madrid,funciona de maravilla,si,918.96
+34,Sevilla,caro para lo que es,si,849.12
+41,Madrid,genial atención al cliente,si,1244.22
+74,Bilbao,"me encanta, llegó rápido",si,1327.86
+36,Sevilla,llegó roto y tarde,si,896.66
+33,Bilbao,llegó roto y tarde,no,485.69
+52,Sevilla,llegó roto y tarde,si,1033.4
+65,Valencia,"muy buena calidad, repetiría",si,1318.29
+35,Bilbao,genial atención al cliente,si,825.98
+60,Sevilla,"muy buena calidad, repetiría",si,1362.0
+52,Bilbao,genial atención al cliente,no,887.41
+39,Barcelona,"perfecto, tal y como esperaba",si,912.48
+23,Bilbao,funciona de maravilla,si,728.64
+73,Barcelona,llegó roto y tarde,no,964.07
+19,Madrid,funciona de maravilla,si,833.65
+24,Valencia,"bien, aunque tardó un poco",si,745.42
+24,Valencia,pésima atención,si,795.39
+38,Valencia,pésima atención,no,584.24
+68,Valencia,"bien, aunque tardó un poco",si,1198.63
+24,Valencia,"me encanta, llegó rápido",si,735.19
+41,Barcelona,genial atención al cliente,si,822.94
+48,Valencia,pésima atención,si,841.71
+36,Bilbao,funciona de maravilla,si,886.51
+28,Sevilla,"bien, aunque tardó un poco",si,793.2
+70,Valencia,funciona de maravilla,si,1376.61
+59,Barcelona,"perfecto, tal y como esperaba",si,1220.73
+48,Barcelona,"bien, aunque tardó un poco",no,753.27
+47,Madrid,funciona de maravilla,si,1196.97
+51,Barcelona,genial atención al cliente,si,1069.8
+38,Barcelona,funciona de maravilla,si,954.89
+75,Madrid,"bien, aunque tardó un poco",no,1227.74
+74,Bilbao,"me encanta, llegó rápido",si,1225.61
+24,Madrid,caro para lo que es,no,545.55
+71,Valencia,llegó roto y tarde,no,1115.55
+62,Valencia,"bien, aunque tardó un poco",si,1129.64
+63,Valencia,funciona de maravilla,si,1141.44
+75,Sevilla,"me encanta, llegó rápido",si,1363.05
+75,Valencia,genial atención al cliente,no,1137.77
+48,Madrid,"me encanta, llegó rápido",no,815.49
+42,Madrid,"bien, aunque tardó un poco",no,795.8
+72,Barcelona,"me encanta, llegó rápido",si,1308.08
+62,Bilbao,funciona de maravilla,si,988.21
+67,Madrid,"muy buena calidad, repetiría",si,1339.18
+29,Sevilla,llegó roto y tarde,no,430.99
+50,Valencia,"me encanta, llegó rápido",si,1147.56
+67,Barcelona,"bien, aunque tardó un poco",si,1075.29
+32,Sevilla,genial atención al cliente,si,891.51
+54,Barcelona,"me encanta, llegó rápido",si,1129.77
+52,Madrid,"me encanta, llegó rápido",si,1294.52
+64,Bilbao,"mala calidad, no lo recomiendo",si,1268.99
+32,Bilbao,"perfecto, tal y como esperaba",si,735.22
+40,Barcelona,pésima atención,no,674.83
+34,Bilbao,"muy buena calidad, repetiría",si,837.82
+52,Barcelona,funciona de maravilla,si,1020.12
+68,Bilbao,caro para lo que es,si,1175.46
+68,Barcelona,"bien, aunque tardó un poco",si,1242.84
+19,Barcelona,"no funciona, quiero devolverlo",si,642.48
+41,Valencia,"no funciona, quiero devolverlo",no,580.0
+26,Valencia,"muy buena calidad, repetiría",si,617.12
+19,Bilbao,pésima atención,no,317.47
+23,Valencia,genial atención al cliente,si,627.07
+75,Barcelona,funciona de maravilla,si,1358.15
+29,Bilbao,funciona de maravilla,si,797.4
+57,Valencia,"muy buena calidad, repetiría",si,1217.68
+75,Sevilla,"muy buena calidad, repetiría",si,1213.57
+46,Sevilla,genial atención al cliente,si,992.63
+43,Bilbao,"perfecto, tal y como esperaba",si,1018.2
+42,Valencia,"muy buena calidad, repetiría",si,1037.24
+27,Barcelona,"muy buena calidad, repetiría",si,910.37
+49,Bilbao,"mala calidad, no lo recomiendo",no,757.32
+40,Sevilla,"muy buena calidad, repetiría",no,655.54
+22,Bilbao,"bien, aunque tardó un poco",no,499.87
+56,Madrid,funciona de maravilla,si,1379.53
+44,Bilbao,"bien, aunque tardó un poco",no,611.49
+52,Barcelona,"bien, aunque tardó un poco",no,825.19
+69,Madrid,"mala calidad, no lo recomiendo",no,1219.29
+32,Valencia,"bien, aunque tardó un poco",no,603.26
+22,Valencia,"no funciona, quiero devolverlo",no,375.91
+45,Sevilla,"bien, aunque tardó un poco",no,451.1
+20,Valencia,"bien, aunque tardó un poco",si,593.08
+37,Sevilla,"me encanta, llegó rápido",si,912.4
+74,Barcelona,genial atención al cliente,si,1239.68
+42,Bilbao,caro para lo que es,si,953.95
+23,Sevilla,"perfecto, tal y como esperaba",si,690.55
+56,Madrid,"perfecto, tal y como esperaba",si,1396.45
+32,Valencia,caro para lo que es,si,736.81
+20,Bilbao,"perfecto, tal y como esperaba",si,729.03
+62,Madrid,funciona de maravilla,no,936.25
+37,Sevilla,genial atención al cliente,si,826.22
+50,Sevilla,"muy buena calidad, repetiría",si,1060.88
+49,Bilbao,"me encanta, llegó rápido",si,1100.66
+44,Bilbao,llegó roto y tarde,no,802.46
+40,Valencia,pésima atención,no,742.91
+41,Sevilla,"mala calidad, no lo recomiendo",no,687.56
+73,Barcelona,"muy buena calidad, repetiría",si,1340.74
+32,Valencia,pésima atención,si,818.76
+64,Barcelona,"me encanta, llegó rápido",si,1397.98
+36,Bilbao,"bien, aunque tardó un poco",no,612.28
+26,Bilbao,genial atención al cliente,si,812.97
+26,Valencia,funciona de maravilla,si,725.24
+21,Sevilla,genial atención al cliente,no,456.3
+34,Valencia,"me encanta, llegó rápido",si,919.23
+31,Valencia,"perfecto, tal y como esperaba",si,894.68
+51,Valencia,"no funciona, quiero devolverlo",no,839.96
+67,Bilbao,llegó roto y tarde,si,1231.07
+45,Barcelona,"muy buena calidad, repetiría",si,996.52
+59,Madrid,caro para lo que es,no,1128.43
+40,Madrid,funciona de maravilla,no,897.41
+48,Bilbao,llegó roto y tarde,no,793.44
+71,Sevilla,"me encanta, llegó rápido",no,971.4
+56,Bilbao,"no funciona, quiero devolverlo",no,871.99
+25,Valencia,pésima atención,no,491.07
+26,Madrid,"bien, aunque tardó un poco",no,699.77
+18,Madrid,funciona de maravilla,si,851.68
+25,Madrid,caro para lo que es,no,809.97
