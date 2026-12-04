@@ -259,15 +259,24 @@ def profile(ws: Workspace, ds_id: int) -> dict:
 
 
 def load_frame(ws: Workspace, ds_id: int, columns: list[str] | None = None,
-               limit: int | None = None) -> pd.DataFrame:
+               limit: int | None = None, rowid_index: bool = False) -> pd.DataFrame:
+    """Carga columnas de un dataset. Con rowid_index, el índice es el id de fila
+    (estable: sirve para el examen fijo por dataset)."""
     ds = get_dataset(ws, ds_id)
     columns = columns or ds["columns"]
     unknown = [c for c in columns if c not in ds["columns"]]
     if unknown:
         raise CoreError("unknown_column", f"Unknown column(s): {', '.join(unknown)}",
                         columns=unknown)
-    sql = f"SELECT {', '.join(q(c) for c in columns)} FROM {q(ds['table_name'])} ORDER BY rowid"
+    select = ", ".join(q(c) for c in columns)
+    if rowid_index:
+        select = "rowid AS __rowid__, " + select
+    sql = f"SELECT {select} FROM {q(ds['table_name'])} ORDER BY rowid"
     if limit:
         sql += f" LIMIT {int(limit)}"
     with ws.db() as con:
-        return pd.read_sql_query(sql, con)
+        df = pd.read_sql_query(sql, con)
+    if rowid_index:
+        df = df.set_index("__rowid__")
+        df.index.name = None
+    return df

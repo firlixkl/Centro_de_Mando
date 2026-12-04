@@ -79,6 +79,11 @@ class ModelSpec:
         from ..curves import data_size_curve
         return data_size_curve(self.build(ctx.task, params, advanced), ctx)
 
+    def cv_estimator(self, task: Task, params: dict[str, Any], advanced: dict[str, Any]):
+        """Estimador para la validación cruzada (se entrena de una vez, sin curva).
+        Por defecto, el mismo que build()."""
+        return self.build(task, params, advanced)
+
     def resolve_params(self, raw: dict[str, Any] | None) -> dict[str, Any]:
         return resolve(self.params, raw)
 

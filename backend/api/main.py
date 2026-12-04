@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from core import CoreError, Workspace, cleaning, datasets, models, presets, training
+from core import CoreError, Workspace, cleaning, datasets, groups, models, presets, training
 from core.jobs import JobManager
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
@@ -204,6 +204,53 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
     @api.put("/models/{model_id}/labels")
     def set_labels(model_id: int, body: LabelNames):
         return training.set_label_names(ws, model_id, body.names)
+
+    @api.get("/models/{model_id}/threshold")
+    def get_threshold(model_id: int, positive: str | None = None):
+        return training.threshold_info(ws, model_id, positive)
+
+    @api.put("/models/{model_id}/threshold")
+    def put_threshold(model_id: int, body: ThresholdBody):
+        return training.set_threshold(ws, model_id, body.positive, body.threshold)
+
+    @api.get("/models/{model_id}/evaluations")
+    def list_evaluations(model_id: int):
+        return training.list_evaluations(ws, model_id)
+
+    @api.post("/models/{model_id}/evaluations")
+    def evaluate(model_id: int, body: EvaluateBody):
+        return training.evaluate_on_dataset(ws, model_id, body.dataset_id)
+
+    @api.post("/models/{model_id}/retrain")
+    def retrain(model_id: int):
+        """Relanza el mismo entrenamiento (mismos datos y parámetros) en segundo plano."""
+        return jobs.start(training.retrain_request(ws, model_id))
+
+    # ----------------------------------------------------------------- grupos
+    @api.get("/groups")
+    def list_groups():
+        return groups.list_groups(ws)
+
+    @api.post("/groups")
+    def create_group(body: GroupBody):
+        return groups.create_group(ws, body.name, body.goal, body.metric)
+
+    @api.put("/groups/{group_id}")
+    def update_group(group_id: int, body: GroupBody):
+        return groups.update_group(ws, group_id, body.name, body.goal, body.metric)
+
+    @api.delete("/groups/{group_id}")
+    def delete_group(group_id: int):
+        groups.delete_group(ws, group_id)
+        return {"ok": True}
+
+    @api.post("/groups/{group_id}/models")
+    def add_group_models(group_id: int, body: GroupModels):
+        return groups.add_models(ws, group_id, body.model_ids)
+
+    @api.delete("/groups/{group_id}/models/{model_id}")
+    def remove_group_model(group_id: int, model_id: int):
+        return groups.remove_model(ws, group_id, model_id)
 
     @api.delete("/models/{model_id}")
     def delete_model(model_id: int):

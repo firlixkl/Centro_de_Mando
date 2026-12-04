@@ -114,6 +114,15 @@ class LogisticRegressionSpec(ModelSpec):
             class_weight=None if p["class_weight"] == "none" else p["class_weight"],
         )
 
+    def cv_estimator(self, task, p, adv):
+        if adv["mode"] != "sgd":
+            return self.build(task, p, adv)
+        # Equivalente de una vez: las mismas épocas, sin curva.
+        return SGDClassifier(loss="log_loss", alpha=1.0 / (p["C"] * adv.get("n_rows", 1000)), max_iter=adv["epochs"],
+                             tol=None, learning_rate=adv["learning_rate"], eta0=adv["eta0"],
+                             class_weight=None if p["class_weight"] == "none" else p["class_weight"],
+                             random_state=adv.get("random_state", 42))
+
     def fit(self, ctx, p, adv):
         if adv["mode"] != "sgd":
             return super().fit(ctx, p, adv)
@@ -147,6 +156,18 @@ class LinearRegressionSpec(ModelSpec):
 
     def build(self, task, p, adv):
         return LinearRegression(fit_intercept=p["fit_intercept"])
+
+    def cv_estimator(self, task, p, adv):
+        if adv["mode"] != "sgd":
+            return self.build(task, p, adv)
+        from sklearn.compose import TransformedTargetRegressor
+        from sklearn.preprocessing import StandardScaler
+        return TransformedTargetRegressor(
+            regressor=SGDRegressor(alpha=adv["alpha"], fit_intercept=p["fit_intercept"],
+                                   max_iter=adv["epochs"], tol=None,
+                                   learning_rate=adv["learning_rate"], eta0=adv["eta0"],
+                                   random_state=adv.get("random_state", 42)),
+            transformer=StandardScaler())
 
     def fit(self, ctx, p, adv):
         if adv["mode"] != "sgd":

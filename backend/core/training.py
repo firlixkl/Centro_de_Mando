@@ -4,18 +4,17 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn import metrics as skm
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
-from . import datasets, insights, models
+from . import datasets, evaluation, insights, models
 from .curves import FitContext
 from .errors import CoreError
 from .models.registry import Param, resolve
@@ -79,34 +78,15 @@ class TrainRequest:
     name: str | None = None
     # Modo avanzado: {"general": {...}, "model": {...}}; vacío = valores por defecto.
     advanced: dict[str, Any] = field(default_factory=dict)
+    # Evaluación (siempre visible en la interfaz)
+    metric: str | None = None          # métrica principal; None = F1 macro / R²
+    cv_folds: int = 0                  # 0 = sin validación cruzada
+    fixed_test: bool = True            # examen fijo por dataset
+    group_id: int | None = None        # añadir el modelo a este grupo
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _classification_metrics(y_true, y_pred) -> dict:
-    labels = sorted(set(y_true) | set(y_pred))
-    return {
-        "accuracy": float(skm.accuracy_score(y_true, y_pred)),
-        "f1_macro": float(skm.f1_score(y_true, y_pred, average="macro", zero_division=0)),
-        "precision_macro": float(skm.precision_score(y_true, y_pred, average="macro",
-                                                     zero_division=0)),
-        "recall_macro": float(skm.recall_score(y_true, y_pred, average="macro",
-                                               zero_division=0)),
-        "confusion_matrix": {
-            "labels": labels,
-            "matrix": skm.confusion_matrix(y_true, y_pred, labels=labels).tolist(),
-        },
-    }
-
-
-def _regression_metrics(y_true, y_pred) -> dict:
-    return {
-        "r2": float(skm.r2_score(y_true, y_pred)),
-        "mae": float(skm.mean_absolute_error(y_true, y_pred)),
-        "rmse": float(np.sqrt(skm.mean_squared_error(y_true, y_pred))),
-    }
 
 
 def train(ws: Workspace, req: TrainRequest,
@@ -125,13 +105,19 @@ def train(ws: Workspace, req: TrainRequest,
     validate_features(req.features)
     if not 0.05 <= req.test_size <= 0.5:
         raise CoreError("invalid_test_size", "test_size must be between 0.05 and 0.5")
+    metric = evaluation.check_metric(req.task, req.metric)
+    if req.group_id:
+        from . import groups
+        groups.get_group(ws, req.group_id)  # que exista antes de entrenar
+    if req.cv_folds and not 2 <= req.cv_folds <= 20:
+        raise CoreError("invalid_cv", "Cross-validation folds must be between 2 and 20")
     params = spec.resolve_params(req.params)
     general = resolve(GENERAL_ADVANCED, (req.advanced or {}).get("general"))
     model_adv = spec.resolve_advanced((req.advanced or {}).get("model"))
     seed = general["random_state"]
     ds = datasets.get_dataset(ws, req.dataset_id)
 
-    df = datasets.load_frame(ws, req.dataset_id, [req.target, *req.features])
+    df = datasets.load_frame(ws, req.dataset_id, [req.target, *req.features], rowid_index=True)
     y = df[req.target]
     if req.task == "regression":
         y = pd.to_numeric(y, errors="coerce")
@@ -142,7 +128,7 @@ def train(ws: Workspace, req: TrainRequest,
         df = df.sample(general["max_rows"], random_state=seed)
         y = y.loc[df.index]
     if req.task == "classification":
-        y = y.astype(str)
+        y = evaluation.class_labels(y)
     if len(df) < MIN_ROWS:
         raise CoreError("too_few_rows", f"Need at least {MIN_ROWS} rows with a target value",
                         min_rows=MIN_ROWS)
@@ -150,13 +136,24 @@ def train(ws: Workspace, req: TrainRequest,
         raise CoreError("single_class", "The target needs at least two different classes")
 
     X = prepare_frame(df, req.features)
-    stratify = None
-    if (req.task == "classification" and general["stratify"]
-            and y.value_counts().min() >= 2):
-        stratify = y
-    X_tr, X_te, y_tr, y_te = train_test_split(
-        X, y, test_size=req.test_size, random_state=seed, stratify=stratify,
-    )
+    split = "random"
+    if req.fixed_test:
+        # Examen fijo: las mismas filas de evaluación para todo modelo de este dataset.
+        is_test = evaluation.fixed_test_mask(X.index, req.test_size)
+        ok = 0 < is_test.sum() < len(X)
+        if ok and req.task == "classification":
+            ok = y[~is_test].nunique() >= 2
+        if ok:
+            X_tr, X_te, y_tr, y_te = X[~is_test], X[is_test], y[~is_test], y[is_test]
+            split = "fixed"
+    if split == "random":
+        stratify = None
+        if (req.task == "classification" and general["stratify"]
+                and y.value_counts().min() >= 2):
+            stratify = y
+        X_tr, X_te, y_tr, y_te = train_test_split(
+            X, y, test_size=req.test_size, random_state=seed, stratify=stratify,
+        )
 
     t0 = time.perf_counter()
     try:
@@ -179,13 +176,27 @@ def train(ws: Workspace, req: TrainRequest,
     pipeline = Pipeline([("prep", prep), ("model", estimator)])
     y_pred = pipeline.predict(X_te)
 
+    m = evaluation.compute_metrics(req.task, y_te, y_pred)
     if req.task == "classification":
-        m = _classification_metrics(list(y_te), [str(v) for v in y_pred])
         m["classes"] = [str(c) for c in estimator.classes_]
-    else:
-        m = _regression_metrics(y_te, y_pred)
     m.update(train_rows=len(X_tr), test_rows=len(X_te), fit_seconds=round(fit_seconds, 3),
-             test_size=req.test_size)
+             test_size=req.test_size, primary=metric, split=split)
+
+    if req.cv_folds:
+        # Validación cruzada: k entrenamientos más, sobre todas las filas usadas.
+        prep_opts = {k: general[k] for k in PREPROCESS_KEYS}
+        adv_seed = {**model_adv, "random_state": seed,
+                    "n_rows": int(len(X) * (1 - 1 / req.cv_folds))}
+        try:
+            m["cv"] = evaluation.cross_validate(
+                req.task, X, y, req.cv_folds, seed,
+                lambda: Pipeline([("prep", build_preprocessor(req.features, prep_opts)),
+                                  ("model", spec.cv_estimator(req.task, params, adv_seed))]),
+                should_stop)
+        except CoreError:
+            raise
+        except (ValueError, TypeError) as exc:
+            raise CoreError("fit_failed", f"Cross-validation failed: {exc}") from exc
 
     insight = insights.compute(
         task=req.task, features=req.features, X=X, y=y, X_tr=X_tr, y_tr=y_tr, X_te=X_te,
@@ -198,17 +209,30 @@ def train(ws: Workspace, req: TrainRequest,
     with ws.db() as con:
         cur = con.execute(
             "INSERT INTO models(name, algorithm, task, dataset_id, dataset_name, target,"
-            " features, params, metrics, file, created_at, advanced, history, insights)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)",
+            " features, params, metrics, file, created_at, advanced, history, insights, request)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)",
             (name, req.algorithm, req.task, ds["id"], ds["name"], req.target,
              json.dumps(req.features), json.dumps(params), json.dumps(m), _now(),
-             json.dumps(advanced), json.dumps(ctx.history), json.dumps(insight, default=str)),
+             json.dumps(advanced), json.dumps(ctx.history), json.dumps(insight, default=str),
+             json.dumps({**asdict(req), "name": req.name})),
         )
         model_id = cur.lastrowid
         file_name = f"model_{model_id}.joblib"
         joblib.dump(pipeline, ws.models_dir / file_name)
         con.execute("UPDATE models SET file=? WHERE id=?", (file_name, model_id))
+    if req.task == "classification" and hasattr(pipeline, "predict_proba"):
+        # Lo necesario para mover el umbral después sin reentrenar.
+        np.savez_compressed(_eval_path(ws, model_id), y_true=np.asarray(y_te, dtype=str),
+                            proba=pipeline.predict_proba(X_te),
+                            classes=np.asarray(m["classes"], dtype=str))
+    if req.group_id:
+        from . import groups
+        groups.add_models(ws, req.group_id, [model_id])
     return get_model(ws, model_id)
+
+
+def _eval_path(ws: Workspace, model_id: int):
+    return ws.models_dir / f"model_{model_id}_eval.npz"
 
 
 # --------------------------------------------------------------------------- #
@@ -216,10 +240,13 @@ def train(ws: Workspace, req: TrainRequest,
 # --------------------------------------------------------------------------- #
 def _record(row) -> dict:
     d = dict(row)
-    for k in ("features", "params", "metrics", "advanced", "history", "label_names", "insights"):
+    for k in ("features", "params", "metrics", "advanced", "history", "label_names", "insights",
+              "request", "threshold"):
         d[k] = json.loads(d[k])
     if not d["history"]:
         d["history"] = None  # modelos entrenados antes de existir la curva
+    d["metrics"].setdefault("primary", evaluation.default_metric(d["task"]))
+    d["metrics"].setdefault("split", "random")
     if d["task"] == "classification" and "classes" not in d["metrics"]:
         d["metrics"]["classes"] = d["metrics"].get("confusion_matrix", {}).get("labels", [])
     return d
@@ -258,8 +285,11 @@ def set_label_names(ws: Workspace, model_id: int, names: dict[str, str]) -> dict
 def delete_model(ws: Workspace, model_id: int) -> None:
     m = get_model(ws, model_id)
     (ws.models_dir / m["file"]).unlink(missing_ok=True)
+    _eval_path(ws, model_id).unlink(missing_ok=True)
     with ws.db() as con:
         con.execute("DELETE FROM models WHERE id=?", (model_id,))
+        con.execute("DELETE FROM group_models WHERE model_id=?", (model_id,))
+        con.execute("DELETE FROM evaluations WHERE model_id=?", (model_id,))
 
 
 def predict(ws: Workspace, model_id: int, rows: list[dict]) -> list[dict]:
@@ -273,11 +303,127 @@ def predict(ws: Workspace, model_id: int, rows: list[dict]) -> list[dict]:
     out = [{"prediction": p.item() if hasattr(p, "item") else p} for p in preds]
     if m["task"] == "classification":
         names = m["label_names"]
+        if hasattr(pipeline, "predict_proba"):
+            classes = [str(c) for c in pipeline.classes_]
+            proba = pipeline.predict_proba(X)
+            custom = evaluation.apply_threshold(proba, classes, m["threshold"])
+            for i, (item, probs) in enumerate(zip(out, proba)):
+                item["probabilities"] = {c: float(p) for c, p in zip(classes, probs)}
+                if custom is not None:
+                    item["prediction"] = custom[i]
         for item in out:
             item["prediction"] = str(item["prediction"])
             item["label"] = names.get(item["prediction"])
-        if hasattr(pipeline, "predict_proba"):
-            classes = [str(c) for c in pipeline.classes_]
-            for item, probs in zip(out, pipeline.predict_proba(X)):
-                item["probabilities"] = {c: float(p) for c, p in zip(classes, probs)}
     return out
+
+
+# --------------------------------------------------------------------------- #
+# Umbral de decisión, evaluación con otros datasets y reentreno
+# --------------------------------------------------------------------------- #
+def threshold_info(ws: Workspace, model_id: int, positive: str | None = None) -> dict:
+    m = get_model(ws, model_id)
+    path = _eval_path(ws, model_id)
+    if m["task"] != "classification" or len(m["metrics"].get("classes", [])) != 2:
+        raise CoreError("threshold_binary_only", "The threshold only applies to two-class models")
+    if not path.exists():
+        raise CoreError("threshold_needs_retrain", "Retrain this model to adjust its threshold")
+    data = np.load(path)
+    classes = [str(c) for c in data["classes"]]
+    current = m["threshold"]
+    positive = positive or (current or {}).get("positive") or classes[1]
+    curve = evaluation.threshold_curve(data["y_true"], data["proba"], classes, positive)
+    return {**curve, "current": current}
+
+
+def set_threshold(ws: Workspace, model_id: int, positive: str | None,
+                  threshold: float | None) -> dict:
+    """Guarda el umbral (None = volver al de por defecto, 0,5)."""
+    info = threshold_info(ws, model_id, positive)
+    value = None
+    if threshold is not None:
+        if not 0 <= threshold <= 1:
+            raise CoreError("invalid_threshold", "The threshold must be between 0 and 1")
+        value = {"positive": info["positive"], "threshold": round(float(threshold), 4)}
+    with ws.db() as con:
+        con.execute("UPDATE models SET threshold=? WHERE id=?", (json.dumps(value), model_id))
+    return get_model(ws, model_id)
+
+
+def evaluate_on_dataset(ws: Workspace, model_id: int, dataset_id: int) -> dict:
+    """Prueba un modelo ya entrenado con todas las filas de otro dataset."""
+    m = get_model(ws, model_id)
+    ds = datasets.get_dataset(ws, dataset_id)
+    needed = [m["target"], *m["features"]]
+    missing = [c for c in needed if c not in ds["columns"]]
+    if missing:
+        raise CoreError("eval_missing_columns",
+                        f"The dataset lacks column(s): {', '.join(missing)}", columns=missing)
+    df = datasets.load_frame(ws, dataset_id, needed)
+    y = df[m["target"]]
+    if m["task"] == "regression":
+        y = pd.to_numeric(y, errors="coerce")
+    keep = y.notna()
+    df, y = df[keep], y[keep]
+    if len(df) == 0:
+        raise CoreError("too_few_rows", "No rows with a target value", min_rows=1)
+    pipeline = joblib.load(ws.models_dir / m["file"])
+    X = prepare_frame(df, m["features"])
+    pred = pipeline.predict(X)
+    if m["task"] == "classification":
+        classes = [str(c) for c in m["metrics"].get("classes", [])]
+        y = evaluation.class_labels(y)
+        # Modelos antiguos guardaban "1.0": se emparejan por valor numérico.
+        by_num = {}
+        for c in classes:
+            try:
+                by_num[float(c)] = c
+            except ValueError:
+                pass
+
+        def match(v: str) -> str:
+            if v in classes:
+                return v
+            try:
+                return by_num.get(float(v), v)
+            except ValueError:
+                return v
+        y = y.map(match)
+        if hasattr(pipeline, "predict_proba"):
+            custom = evaluation.apply_threshold(pipeline.predict_proba(X),
+                                                [str(c) for c in pipeline.classes_], m["threshold"])
+            if custom is not None:
+                pred = custom
+    met = evaluation.compute_metrics(m["task"], y, pred)
+    met.update(rows=len(df), dropped=int((~keep).sum()),
+               threshold=(m["threshold"] or {}).get("threshold"))
+    now = _now()
+    with ws.db() as con:
+        cur = con.execute(
+            "INSERT INTO evaluations(model_id, dataset_id, dataset_name, metrics, created_at)"
+            " VALUES (?, ?, ?, ?, ?)", (model_id, dataset_id, ds["name"], json.dumps(met), now))
+    return {"id": cur.lastrowid, "model_id": model_id, "dataset_id": dataset_id,
+            "dataset_name": ds["name"], "metrics": met, "created_at": now}
+
+
+def list_evaluations(ws: Workspace, model_id: int) -> list[dict]:
+    get_model(ws, model_id)
+    with ws.db() as con:
+        rows = con.execute("SELECT * FROM evaluations WHERE model_id=? ORDER BY id DESC",
+                           (model_id,)).fetchall()
+    return [{**dict(r), "metrics": json.loads(r["metrics"])} for r in rows]
+
+
+def retrain_request(ws: Workspace, model_id: int) -> TrainRequest:
+    """La misma petición con la que se entrenó (o la mejor reconstrucción si es antiguo)."""
+    m = get_model(ws, model_id)
+    if m["dataset_id"] is None:
+        raise CoreError("dataset_not_found", "The original dataset no longer exists", status=404)
+    r = m["request"] or {
+        "dataset_id": m["dataset_id"], "target": m["target"], "features": m["features"],
+        "task": m["task"], "algorithm": m["algorithm"], "params": m["params"],
+        "test_size": m["metrics"].get("test_size", 0.2), "advanced": m["advanced"] or {},
+    }
+    known = {f for f in TrainRequest.__dataclass_fields__}
+    req = TrainRequest(**{k: v for k, v in r.items() if k in known})
+    req.name = m["name"]
+    return req

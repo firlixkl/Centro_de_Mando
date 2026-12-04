@@ -35,7 +35,30 @@ CREATE TABLE IF NOT EXISTS models (
     advanced     TEXT NOT NULL DEFAULT '{}',
     history      TEXT NOT NULL DEFAULT '[]',
     label_names  TEXT NOT NULL DEFAULT '{}',
-    insights     TEXT NOT NULL DEFAULT 'null'
+    insights     TEXT NOT NULL DEFAULT 'null',
+    request      TEXT NOT NULL DEFAULT 'null',
+    threshold    TEXT NOT NULL DEFAULT 'null'
+);
+CREATE TABLE IF NOT EXISTS evaluations (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    model_id     INTEGER NOT NULL,
+    dataset_id   INTEGER,
+    dataset_name TEXT,
+    metrics      TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS groups (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    goal        TEXT NOT NULL DEFAULT '',
+    metric      TEXT,
+    created_at  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_models (
+    group_id    INTEGER NOT NULL,
+    model_id    INTEGER NOT NULL,
+    added_at    TEXT NOT NULL,
+    PRIMARY KEY (group_id, model_id)
 );
 CREATE TABLE IF NOT EXISTS presets (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,6 +76,8 @@ MIGRATIONS = {
         "history": "TEXT NOT NULL DEFAULT '[]'",
         "label_names": "TEXT NOT NULL DEFAULT '{}'",
         "insights": "TEXT NOT NULL DEFAULT 'null'",
+        "request": "TEXT NOT NULL DEFAULT 'null'",
+        "threshold": "TEXT NOT NULL DEFAULT 'null'",
     },
 }
 
