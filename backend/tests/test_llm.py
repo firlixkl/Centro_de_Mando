@@ -1,0 +1,125 @@
+"""Modelos de lenguaje con un Ollama falso: configuración, chat en directo,
+métricas, historial y banco de preguntas."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import create_app
+from core import CoreError
+from core.llm import LLMConfig, bench, inference
+from core.llm.gpu import gpu_status
+from fake_ollama import down_client, fake_client
+
+
+@pytest.fixture
+def client(tmp_path):
+    c = TestClient(create_app(tmp_path / "data", ollama=fake_client()))
+    assert c.post("/api/projects", json={"name": "Pentest", "kind": "llm"}).status_code == 200
+    return c
+
+
+def sse(res) -> list[dict]:
+    return [json.loads(line[6:]) for line in res.text.splitlines() if line.startswith("data: ")]
+
+
+def test_gpu_status_parsing():
+    g = gpu_status(lambda: "NVIDIA GeForce RTX 3060, 1651, 12288, 15, 46\n")
+    assert g == {"name": "NVIDIA GeForce RTX 3060", "vram_used_mb": 1651.0,
+                 "vram_total_mb": 12288.0, "utilization": 15.0, "temperature": 46.0}
+    assert gpu_status(lambda: None) is None
+    assert gpu_status(lambda: "basura") is None
+
+
+def test_config_validation():
+    with pytest.raises(CoreError):
+        LLMConfig.from_dict({"temperature": 5})
+    with pytest.raises(CoreError):
+        LLMConfig.from_dict({"model": " "})
+    assert LLMConfig.from_dict({"num_ctx": "2048", "extra": 1}).num_ctx == 2048
+
+
+def test_build_messages_puts_system_first():
+    cfg = LLMConfig(system="Eres un copiloto.")
+    msgs = inference.build_messages(cfg, [{"role": "user", "content": "hola"}])
+    assert msgs[0] == {"role": "system", "content": "Eres un copiloto."}
+    for bad in ([], [{"role": "assistant", "content": "x"}], [{"role": "system", "content": "x"}]):
+        with pytest.raises(CoreError):
+            inference.build_messages(cfg, bad)
+
+
+def test_chat_events_and_stats(tmp_path):
+    cfg = LLMConfig(think=True)
+    events = list(inference.chat(fake_client(), cfg, [{"role": "user", "content": "¿nmap?"}],
+                                 log_dir=tmp_path, gpu=lambda: {"vram_used_mb": 1}))
+    kinds = [e["type"] for e in events]
+    assert kinds[0] == "prompt" and kinds[1] == "thinking" and kinds[-1] == "stats"
+    assert "".join(e["text"] for e in events if e["type"] == "token") == "Usa nmap -sV para ver versiones."
+    st = events[-1]["stats"]
+    assert st["output_tokens"] == 8 and st["tokens_per_second"] == 80.0
+    assert st["prompt_tokens_per_second"] == 2000.0 and st["load_ms"] == 5.0
+    assert st["loaded_models"][0]["size_vram"] == 2_000_000_000
+    assert inference.history(tmp_path)[0]["thinking"] == "Pienso..."
+
+
+def test_api_status_models_and_config(client):
+    st = client.get("/api/llm/status").json()
+    assert st["ok"] and st["version"] == "0.0-test"
+    assert client.get("/api/llm/models").json()[0]["quantization"] == "Q4_K_M"
+
+    cfg = client.get("/api/projects/pentest/llm/config").json()
+    cfg["system"] = "Eres un copiloto de pentesting."
+    put = client.put("/api/projects/pentest/llm/config", json=cfg)
+    assert put.status_code == 200 and put.json()["system"].startswith("Eres un copiloto")
+    assert client.put("/api/projects/pentest/llm/config", json={"temperature": 9}).status_code == 400
+
+    client.post("/api/projects", json={"name": "Clasico"})
+    assert client.get("/api/projects/clasico/llm/config").json()["code"] == "not_llm_project"
+
+
+def test_api_chat_stream_and_history(client):
+    res = client.post("/api/projects/pentest/llm/chat",
+                      json={"messages": [{"role": "user", "content": "¿Cómo veo versiones?"}]})
+    assert res.status_code == 200 and res.headers["content-type"].startswith("text/event-stream")
+    events = sse(res)
+    assert events[0]["type"] == "prompt" and events[0]["messages"][0]["role"] == "system"
+    assert events[-1]["type"] == "stats"
+    assert len(client.get("/api/projects/pentest/llm/history").json()) == 1
+
+    bad = client.post("/api/projects/pentest/llm/chat", json={"messages": []})
+    assert bad.status_code == 400 and bad.json()["code"] == "invalid_messages"
+
+
+def test_api_chat_missing_model_is_reported(client):
+    cfg = client.get("/api/projects/pentest/llm/config").json()
+    client.put("/api/projects/pentest/llm/config", json={**cfg, "model": "no-existe"})
+    events = sse(client.post("/api/projects/pentest/llm/chat",
+                             json={"messages": [{"role": "user", "content": "hola"}]}))
+    assert events[-1]["type"] == "error" and events[-1]["code"] == "ollama_model_missing"
+
+
+def test_status_when_ollama_is_down(tmp_path):
+    c = TestClient(create_app(tmp_path / "data", ollama=down_client()))
+    st = c.get("/api/llm/status").json()
+    assert st["ok"] is False and "not answering" in st["error"]
+    assert c.get("/api/llm/models").status_code == 503
+
+
+def test_bench_score_and_run(client, tmp_path):
+    assert bench.score("Usa NMAP con -sV", ["nmap", "-sV"]) == (1.0, [])
+    assert bench.score("solo nmap", ["nmap", "gobuster"]) == (0.5, ["gobuster"])
+    assert bench.score("lo que sea", []) == (None, [])
+    assert bench.score("Enumeración", ["enumeracion"])[0] == 1.0
+
+    q = tmp_path / "proyectos/pentest/pruebas/preguntas.jsonl"
+    q.write_text('{"id": "a", "question": "¿versiones?", "expect": ["nmap", "-sV"]}\n'
+                 '{"id": "b", "question": "¿dirs?", "expect": ["gobuster"]}\n', encoding="utf-8")
+    run = client.post("/api/projects/pentest/llm/bench").json()
+    assert run["questions"] == 2 and run["mean_score"] == 0.5
+    assert run["mean_tokens_per_second"] == 80.0
+    saved = client.get("/api/projects/pentest/llm/bench").json()
+    assert len(saved["questions"]) == 2 and saved["runs"][0]["mean_score"] == 0.5
+
+    q.write_text("esto no es json\n", encoding="utf-8")
+    assert client.get("/api/projects/pentest/llm/bench").json()["code"] == "invalid_bench"

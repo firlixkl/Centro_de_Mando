@@ -1,0 +1,128 @@
+"""Inferencia: usar el modelo ya entrenado para que responda.
+
+`chat()` habla con Ollama y va emitiendo eventos que la interfaz pinta en
+directo. Además de la respuesta, enseña lo que normalmente queda oculto:
+
+- prompt: lo que de verdad recibe el modelo (prompt de sistema + conversación).
+- thinking: el razonamiento previo, en modelos que lo admiten.
+- stats: tokens generados, tokens por segundo, tiempo hasta el primer token,
+  tiempo de carga y VRAM antes y después.
+
+Un token es un trozo de palabra: «pentesting» pueden ser 2 o 3 tokens.
+Cada conversación se guarda en `data/conversaciones.jsonl` del proyecto.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable, Iterator
+from datetime import datetime, timezone
+from pathlib import Path
+
+from ..errors import CoreError
+from .config import LLMConfig
+from .gpu import gpu_status
+from .ollama import Ollama
+
+NS = 1e9  # Ollama da los tiempos en nanosegundos
+ROLES = ("user", "assistant")
+
+
+def build_messages(cfg: LLMConfig, history: list[dict]) -> list[dict]:
+    """Prompt completo: el de sistema delante y luego la conversación."""
+    msgs = []
+    for m in history:
+        if m.get("role") not in ROLES or not isinstance(m.get("content"), str):
+            raise CoreError("invalid_messages", "Each message needs role user/assistant and content")
+        msgs.append({"role": m["role"], "content": m["content"]})
+    if not msgs or msgs[-1]["role"] != "user" or not msgs[-1]["content"].strip():
+        raise CoreError("invalid_messages", "The last message must be a non-empty user message")
+    system = [{"role": "system", "content": cfg.system}] if cfg.system.strip() else []
+    return system + msgs
+
+
+def _rate(count: int | None, duration_ns: int | None) -> float | None:
+    if not count or not duration_ns:
+        return None
+    return round(count / (duration_ns / NS), 2)
+
+
+def stats_from(final: dict, started: float, first_token: float | None,
+               gpu_before: dict | None, gpu_after: dict | None, loaded: list[dict]) -> dict:
+    """Convierte el último trozo de Ollama en métricas legibles."""
+    ms = lambda ns: round(ns / 1e6, 1) if ns else None  # noqa: E731
+    return {
+        "output_tokens": final.get("eval_count"),
+        "tokens_per_second": _rate(final.get("eval_count"), final.get("eval_duration")),
+        "prompt_tokens": final.get("prompt_eval_count"),
+        "prompt_tokens_per_second": _rate(final.get("prompt_eval_count"),
+                                          final.get("prompt_eval_duration")),
+        "load_ms": ms(final.get("load_duration")),
+        "total_ms": ms(final.get("total_duration")) or round((time.perf_counter() - started) * 1000, 1),
+        "first_token_ms": round((first_token - started) * 1000, 1) if first_token else None,
+        "done_reason": final.get("done_reason"),
+        "gpu_before": gpu_before,
+        "gpu_after": gpu_after,
+        "loaded_models": loaded,
+    }
+
+
+def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | None = None,
+         gpu: Callable[[], dict | None] = gpu_status) -> Iterator[dict]:
+    """Genera eventos: prompt, thinking*, token*, stats (o error)."""
+    messages = build_messages(cfg, history)
+    started = time.perf_counter()
+    gpu_before = gpu()
+    yield {"type": "prompt", "model": cfg.model, "messages": messages, "options": cfg.options(),
+           "think": cfg.think}
+
+    answer, thinking, first_token, final = [], [], None, {}
+    for chunk in client.chat_stream(cfg.model, messages, cfg.options(), think=cfg.think):
+        msg = chunk.get("message", {})
+        if msg.get("thinking"):
+            first_token = first_token or time.perf_counter()
+            thinking.append(msg["thinking"])
+            yield {"type": "thinking", "text": msg["thinking"]}
+        if msg.get("content"):
+            first_token = first_token or time.perf_counter()
+            answer.append(msg["content"])
+            yield {"type": "token", "text": msg["content"]}
+        if chunk.get("done"):
+            final = chunk
+
+    try:
+        loaded = client.running()
+    except CoreError:
+        loaded = []
+    stats = stats_from(final, started, first_token, gpu_before, gpu(), loaded)
+    yield {"type": "stats", "stats": stats}
+
+    if log_dir is not None:
+        record = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  "config": cfg.to_dict(), "messages": messages, "thinking": "".join(thinking),
+                  "answer": "".join(answer), "stats": stats}
+        log_dir.mkdir(parents=True, exist_ok=True)
+        with open(log_dir / "conversaciones.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def complete(client: Ollama, cfg: LLMConfig, question: str) -> dict:
+    """Respuesta completa, sin streaming (para el banco de preguntas)."""
+    out = {"answer": "", "thinking": "", "stats": {}}
+    for ev in chat(client, cfg, [{"role": "user", "content": question}], gpu=lambda: None):
+        if ev["type"] == "token":
+            out["answer"] += ev["text"]
+        elif ev["type"] == "thinking":
+            out["thinking"] += ev["text"]
+        elif ev["type"] == "stats":
+            out["stats"] = ev["stats"]
+    return out
+
+
+def history(log_dir: Path, limit: int = 20) -> list[dict]:
+    path = Path(log_dir) / "conversaciones.jsonl"
+    if not path.is_file():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()[-limit:]
+    return [json.loads(line) for line in reversed(lines) if line.strip()]

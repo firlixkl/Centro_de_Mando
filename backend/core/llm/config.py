@@ -1,0 +1,75 @@
+"""Configuración del modelo de lenguaje de un proyecto: `config/llm.json`.
+
+- model: nombre del modelo en Ollama (p. ej. qwen3:1.7b).
+- system: prompt de sistema, las instrucciones fijas que definen su papel.
+- temperature: cuánto se arriesga al elegir palabras (0 = siempre la más probable).
+- num_ctx: tamaño del contexto, cuántos tokens «recuerda» a la vez.
+- think: si el modelo razona en voz alta antes de responder (los que lo admiten).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+from typing import Any
+
+from ..errors import CoreError
+from ..projects import DEFAULT_LLM_CONFIG
+
+
+@dataclass
+class LLMConfig:
+    model: str = DEFAULT_LLM_CONFIG["model"]
+    system: str = DEFAULT_LLM_CONFIG["system"]
+    temperature: float = DEFAULT_LLM_CONFIG["temperature"]
+    num_ctx: int = DEFAULT_LLM_CONFIG["num_ctx"]
+    think: bool = DEFAULT_LLM_CONFIG["think"]
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> "LLMConfig":
+        known = {f.name for f in fields(cls)}
+        cfg = cls(**{k: v for k, v in raw.items() if k in known})
+        cfg.validate()
+        return cfg
+
+    def validate(self) -> None:
+        if not str(self.model).strip():
+            raise CoreError("invalid_param", "The model name is empty", param="model")
+        try:
+            self.temperature = float(self.temperature)
+            self.num_ctx = int(self.num_ctx)
+        except (TypeError, ValueError) as exc:
+            raise CoreError("invalid_param", "Invalid number in the config") from exc
+        if not 0 <= self.temperature <= 2:
+            raise CoreError("invalid_param", "temperature must be between 0 and 2", param="temperature")
+        if not 256 <= self.num_ctx <= 262144:
+            raise CoreError("invalid_param", "num_ctx must be between 256 and 262144", param="num_ctx")
+        self.think = bool(self.think)
+
+    def options(self) -> dict[str, Any]:
+        """Parámetros en el formato que espera Ollama."""
+        return {"temperature": self.temperature, "num_ctx": self.num_ctx}
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def config_path(project_dir: Path) -> Path:
+    return Path(project_dir) / "config" / "llm.json"
+
+
+def load_config(project_dir: Path) -> LLMConfig:
+    path = config_path(project_dir)
+    if not path.is_file():
+        raise CoreError("not_llm_project", "This project has no language model", status=400)
+    return LLMConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
+
+
+def save_config(project_dir: Path, raw: dict[str, Any]) -> LLMConfig:
+    cfg = LLMConfig.from_dict(raw)
+    path = config_path(project_dir)
+    if not path.parent.is_dir():
+        raise CoreError("not_llm_project", "This project has no language model", status=400)
+    path.write_text(json.dumps(cfg.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return cfg

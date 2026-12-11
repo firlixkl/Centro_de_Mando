@@ -4,6 +4,8 @@
     python3 run.py          instala lo necesario (solo la 1.ª vez) y arranca todo
     python3 run.py test     ejecuta las pruebas automáticas del backend
     python3 run.py setup    solo instala dependencias
+    python3 run.py nuevo "Nombre" [--llm] [--objetivo "..."]   crea un proyecto
+    python3 run.py proyectos                                   lista los proyectos
 
 Solo usa la biblioteca estándar de Python, así que funciona en Linux, macOS
 y Windows sin bash.
@@ -129,6 +131,36 @@ def start() -> None:
                 p.kill()
 
 
+def projects_manager():
+    """Gestor de `proyectos/` (solo biblioteca estándar: no necesita el entorno virtual)."""
+    sys.path.insert(0, str(BACKEND))
+    from core.errors import CoreError
+    from core.projects import Projects
+    return Projects(ROOT / "proyectos", ROOT / "data"), CoreError
+
+
+def new_project(args: list[str]) -> None:
+    import argparse
+    parser = argparse.ArgumentParser(prog="run.py nuevo", description="Crea un proyecto nuevo.")
+    parser.add_argument("nombre")
+    parser.add_argument("--objetivo", default="", help="para qué sirve el proyecto")
+    parser.add_argument("--llm", action="store_true", help="proyecto con modelo de lenguaje (Ollama)")
+    a = parser.parse_args(args)
+    manager, CoreError = projects_manager()
+    try:
+        info = manager.create(a.nombre, a.objetivo, "llm" if a.llm else "classic")
+    except CoreError as exc:
+        fail(f"No se pudo crear el proyecto: {exc.message}")
+    say(f"Proyecto creado en {info['path']}")
+
+
+def list_projects() -> None:
+    manager, _ = projects_manager()
+    for p in manager.list():
+        kind = "modelo de lenguaje" if p["kind"] == "llm" else "ML clásico"
+        print(f"  {p['slug']:<28} {kind:<20} {p['goal']}")
+
+
 def main() -> None:
     if sys.version_info < (3, 10):
         fail("Hace falta Python 3.10 o superior.")
@@ -142,8 +174,12 @@ def main() -> None:
     elif cmd == "test":
         setup_backend()
         sys.exit(subprocess.run([str(VENV_PY), "-m", "pytest", *sys.argv[2:]], cwd=BACKEND).returncode)
+    elif cmd == "nuevo":
+        new_project(sys.argv[2:])
+    elif cmd == "proyectos":
+        list_projects()
     else:
-        fail(f"Comando desconocido: {cmd}. Usa: start | setup | test")
+        fail(f"Comando desconocido: {cmd}. Usa: start | setup | test | nuevo | proyectos")
 
 
 if __name__ == "__main__":
