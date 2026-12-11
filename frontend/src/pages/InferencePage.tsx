@@ -1,0 +1,426 @@
+// Inferencia: hablar con el modelo de lenguaje del proyecto y ver lo que pasa
+// por debajo (prompt completo, razonamiento, velocidad y memoria de la GPU).
+import { useEffect, useRef, useState } from 'react';
+import {
+  Accordion, Alert, Badge, Button, Card, Code, Grid, Group, NumberInput, Paper, Progress, ScrollArea,
+  Select, SimpleGrid, Slider, Stack, Switch, Table, Tabs, Text, Textarea, Title, Tooltip,
+} from '@mantine/core';
+import {
+  IconAlertTriangle, IconInfoCircle, IconPlayerPlay, IconPlayerStop, IconSend, IconTrash,
+} from '@tabler/icons-react';
+import {
+  chatStream, projectsApi, type BenchQuestion, type BenchRun, type ChatEvent, type ChatMessage,
+  type ChatStats, type GpuStatus, type LlmConfig, type LlmModel, type LlmStatus, type Project,
+} from '../api';
+import { useI18n, type I18nKey } from '../i18n';
+import { notifyError, notifyOk } from '../notify';
+
+type PromptEvent = Extract<ChatEvent, { type: 'prompt' }>;
+interface Turn extends ChatMessage { thinking?: string; stats?: ChatStats; error?: string }
+
+const gb = (bytes: number) => `${(bytes / 1e9).toFixed(2)} GB`;
+const fmt = (v: number | null | undefined, unit = '', digits = 0) =>
+  v == null ? '—' : `${v.toLocaleString(undefined, { maximumFractionDigits: digits })}${unit}`;
+
+function VramBar({ gpu }: { gpu: GpuStatus | null }) {
+  const { t } = useI18n();
+  if (!gpu || gpu.vram_total_mb == null || gpu.vram_used_mb == null) {
+    return <Text size="sm" c="dimmed">{t('llm.noGpu')}</Text>;
+  }
+  const pct = (gpu.vram_used_mb / gpu.vram_total_mb) * 100;
+  return (
+    <Stack gap={4}>
+      <Group justify="space-between">
+        <Text size="sm">{gpu.name}</Text>
+        <Text size="sm" c="dimmed">{fmt(gpu.utilization, ' %')} · {fmt(gpu.temperature, ' °C')}</Text>
+      </Group>
+      <Progress value={pct} color={pct > 90 ? 'red' : pct > 70 ? 'yellow' : 'teal'} size="lg" />
+      <Text size="xs" c="dimmed">
+        {t('llm.vramUsed', { used: fmt(gpu.vram_used_mb / 1024, '', 2), total: fmt(gpu.vram_total_mb / 1024, '', 1) })}
+      </Text>
+    </Stack>
+  );
+}
+
+/** Una métrica con su explicación en lenguaje llano al pasar el ratón. */
+function Metric({ label, value, help }: { label: I18nKey; value: string; help: I18nKey }) {
+  const { t } = useI18n();
+  return (
+    <Paper withBorder p="xs">
+      <Group gap={4} wrap="nowrap">
+        <Text size="xs" c="dimmed">{t(label)}</Text>
+        <Tooltip label={t(help)} multiline w={260} withArrow>
+          <IconInfoCircle size={13} style={{ opacity: 0.6, flexShrink: 0 }} />
+        </Tooltip>
+      </Group>
+      <Text fw={600} size="lg">{value}</Text>
+    </Paper>
+  );
+}
+
+function StatsPanel({ stats }: { stats: ChatStats | null }) {
+  const { t } = useI18n();
+  if (!stats) return <Text size="sm" c="dimmed">{t('llm.noStats')}</Text>;
+  const vramModel = stats.loaded_models[0]?.size_vram;
+  return (
+    <SimpleGrid cols={2} spacing="xs">
+      <Metric label="llm.m.tps" value={fmt(stats.tokens_per_second, '', 1)} help="llm.m.tpsHelp" />
+      <Metric label="llm.m.tokens" value={fmt(stats.output_tokens)} help="llm.m.tokensHelp" />
+      <Metric label="llm.m.ttft" value={fmt(stats.first_token_ms, ' ms')} help="llm.m.ttftHelp" />
+      <Metric label="llm.m.prompt" value={`${fmt(stats.prompt_tokens)} · ${fmt(stats.prompt_tokens_per_second, ' t/s')}`}
+        help="llm.m.promptHelp" />
+      <Metric label="llm.m.load" value={fmt(stats.load_ms, ' ms')} help="llm.m.loadHelp" />
+      <Metric label="llm.m.vramModel" value={vramModel ? gb(vramModel) : '—'} help="llm.m.vramModelHelp" />
+    </SimpleGrid>
+  );
+}
+
+// ------------------------------------------------------------------ chat
+function ChatTab({ project, status }: { project: Project; status: LlmStatus | null }) {
+  const { t, errorText } = useI18n();
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [prompt, setPrompt] = useState<PromptEvent | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [turns]);
+
+  const update = (fn: (last: Turn) => Turn) =>
+    setTurns((prev) => [...prev.slice(0, -1), fn(prev[prev.length - 1])]);
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    const history: ChatMessage[] = [...turns.filter((x) => !x.error).map(({ role, content }) => ({ role, content })),
+      { role: 'user', content: text }];
+    setTurns((prev) => [...prev, { role: 'user', content: text }, { role: 'assistant', content: '' }]);
+    setInput('');
+    setBusy(true);
+    abort.current = new AbortController();
+    try {
+      await chatStream(project.slug, history, (ev) => {
+        if (ev.type === 'prompt') setPrompt(ev);
+        else if (ev.type === 'thinking') update((l) => ({ ...l, thinking: (l.thinking ?? '') + ev.text }));
+        else if (ev.type === 'token') update((l) => ({ ...l, content: l.content + ev.text }));
+        else if (ev.type === 'stats') update((l) => ({ ...l, stats: ev.stats }));
+        else if (ev.type === 'error') update((l) => ({ ...l, error: ev.message }));
+      }, abort.current.signal);
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') update((l) => ({ ...l, error: errorText(e) }));
+    } finally {
+      setBusy(false);
+      abort.current = null;
+    }
+  };
+
+  const lastStats = [...turns].reverse().find((x) => x.stats)?.stats ?? null;
+
+  return (
+    <Grid gap="lg">
+      <Grid.Col span={{ base: 12, lg: 7 }}>
+        <Card withBorder padding="md" h="100%">
+          <ScrollArea h={460} offsetScrollbars>
+            <Stack gap="sm">
+              {turns.length === 0 && <Text c="dimmed" size="sm">{t('llm.chatEmpty')}</Text>}
+              {turns.map((m, i) => (
+                <Paper key={i} p="sm" withBorder
+                  bg={m.role === 'user' ? 'var(--mantine-color-default-hover)' : undefined}>
+                  <Text size="xs" c="dimmed" mb={4}>{t(m.role === 'user' ? 'llm.you' : 'llm.model')}</Text>
+                  {m.thinking && (
+                    <Accordion variant="contained" mb="xs">
+                      <Accordion.Item value="t">
+                        <Accordion.Control><Text size="xs">{t('llm.thinking')}</Text></Accordion.Control>
+                        <Accordion.Panel>
+                          <Text size="xs" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>{m.thinking}</Text>
+                        </Accordion.Panel>
+                      </Accordion.Item>
+                    </Accordion>
+                  )}
+                  <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                    {m.content || (busy && i === turns.length - 1 && !m.error ? '…' : '')}
+                  </Text>
+                  {m.error && <Text size="sm" c="red">{m.error}</Text>}
+                  {m.stats && (
+                    <Text size="xs" c="dimmed" mt={4}>
+                      {fmt(m.stats.output_tokens)} tokens · {fmt(m.stats.tokens_per_second, ' t/s', 1)} · {fmt(m.stats.total_ms, ' ms')}
+                    </Text>
+                  )}
+                </Paper>
+              ))}
+              <div ref={bottom} />
+            </Stack>
+          </ScrollArea>
+          <Group mt="sm" align="flex-end" wrap="nowrap">
+            <Textarea style={{ flex: 1 }} autosize minRows={1} maxRows={6} placeholder={t('llm.placeholder')}
+              value={input} onChange={(e) => setInput(e.currentTarget.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+            {busy ? (
+              <Button color="red" variant="light" onClick={() => abort.current?.abort()}
+                leftSection={<IconPlayerStop size={16} />}>{t('llm.stop')}</Button>
+            ) : (
+              <Button onClick={send} disabled={!input.trim() || status?.ok === false}
+                leftSection={<IconSend size={16} />}>{t('llm.send')}</Button>
+            )}
+            <Tooltip label={t('llm.clear')}>
+              <Button variant="default" onClick={() => { setTurns([]); setPrompt(null); }} disabled={busy}>
+                <IconTrash size={16} />
+              </Button>
+            </Tooltip>
+          </Group>
+        </Card>
+      </Grid.Col>
+
+      <Grid.Col span={{ base: 12, lg: 5 }}>
+        <Stack>
+          <Card withBorder>
+            <Title order={6} mb="xs">{t('llm.lastAnswer')}</Title>
+            <StatsPanel stats={lastStats} />
+          </Card>
+          <Card withBorder>
+            <Title order={6} mb="xs">{t('llm.gpu')}</Title>
+            <VramBar gpu={status?.gpu ?? null} />
+            {lastStats?.gpu_before?.vram_used_mb != null && lastStats.gpu_after?.vram_used_mb != null && (
+              <Text size="xs" c="dimmed" mt={4}>
+                {t('llm.vramDelta', {
+                  before: fmt(lastStats.gpu_before.vram_used_mb, ' MiB'),
+                  after: fmt(lastStats.gpu_after.vram_used_mb, ' MiB'),
+                })}
+              </Text>
+            )}
+          </Card>
+          <Card withBorder>
+            <Group gap={6} mb="xs">
+              <Title order={6}>{t('llm.fullPrompt')}</Title>
+              <Tooltip label={t('llm.fullPromptHelp')} multiline w={280} withArrow>
+                <IconInfoCircle size={14} style={{ opacity: 0.6 }} />
+              </Tooltip>
+            </Group>
+            {prompt ? (
+              <ScrollArea.Autosize mah={260}>
+                <Stack gap={6}>
+                  {prompt.messages.map((m, i) => (
+                    <div key={i}>
+                      <Badge size="xs" variant="light"
+                        color={m.role === 'system' ? 'grape' : m.role === 'user' ? 'blue' : 'teal'}>{m.role}</Badge>
+                      <Code block mt={2} style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{m.content}</Code>
+                    </div>
+                  ))}
+                  <Text size="xs" c="dimmed">
+                    {prompt.model} · {Object.entries(prompt.options).map(([k, v]) => `${k}=${v}`).join(' · ')}
+                  </Text>
+                </Stack>
+              </ScrollArea.Autosize>
+            ) : (
+              <Text size="sm" c="dimmed">{t('llm.noPrompt')}</Text>
+            )}
+          </Card>
+        </Stack>
+      </Grid.Col>
+    </Grid>
+  );
+}
+
+// --------------------------------------------------------- banco de preguntas
+function BenchTab({ project }: { project: Project }) {
+  const { t, errorText } = useI18n();
+  const [questions, setQuestions] = useState<BenchQuestion[]>([]);
+  const [runs, setRuns] = useState<BenchRun[]>([]);
+  const [running, setRunning] = useState(false);
+  const [shown, setShown] = useState<BenchRun | null>(null);
+
+  const load = () => projectsApi.bench(project.slug).then((b) => {
+    setQuestions(b.questions);
+    setRuns(b.runs);
+    setShown((s) => s ?? b.runs[0] ?? null);
+  }).catch((e) => notifyError(t('common.error'), errorText(e)));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [project.slug]);
+
+  const run = async () => {
+    setRunning(true);
+    try {
+      const r = await projectsApi.runBench(project.slug);
+      setShown(r);
+      notifyOk(t('llm.bench.done', { score: fmt((r.mean_score ?? 0) * 100, ' %') }));
+      await load();
+    } catch (e) {
+      notifyError(t('common.error'), errorText(e));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const pct = (v: number | null) => (v == null ? '—' : `${Math.round(v * 100)} %`);
+
+  return (
+    <Stack>
+      <Alert variant="light" icon={<IconInfoCircle size={18} />}>{t('llm.bench.intro')}</Alert>
+      <Group>
+        <Button onClick={run} loading={running} leftSection={<IconPlayerPlay size={16} />}
+          disabled={questions.length === 0}>
+          {t('llm.bench.run', { n: questions.length })}
+        </Button>
+        <Text size="sm" c="dimmed"><Code>proyectos/{project.slug}/pruebas/preguntas.jsonl</Code></Text>
+      </Group>
+
+      {runs.length > 0 && (
+        <Card withBorder>
+          <Title order={6} mb="xs">{t('llm.bench.history')}</Title>
+          <Table highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t('llm.bench.when')}</Table.Th><Table.Th>{t('llm.config.model')}</Table.Th>
+                <Table.Th>{t('llm.bench.score')}</Table.Th><Table.Th>{t('llm.m.tps')}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {runs.map((r) => (
+                <Table.Tr key={r.at} onClick={() => setShown(r)} style={{ cursor: 'pointer' }}
+                  bg={shown?.at === r.at ? 'var(--mantine-color-default-hover)' : undefined}>
+                  <Table.Td>{new Date(r.at).toLocaleString()}</Table.Td>
+                  <Table.Td>{r.config.model}</Table.Td>
+                  <Table.Td>{pct(r.mean_score)}</Table.Td>
+                  <Table.Td>{fmt(r.mean_tokens_per_second, '', 1)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Card>
+      )}
+
+      {shown && (
+        <Accordion variant="separated">
+          {shown.results.map((r) => (
+            <Accordion.Item key={r.id} value={r.id}>
+              <Accordion.Control>
+                <Group justify="space-between" wrap="nowrap" pr="sm">
+                  <Text size="sm" lineClamp={1}>{r.question}</Text>
+                  <Badge color={r.score == null ? 'gray' : r.score >= 1 ? 'teal' : r.score > 0 ? 'yellow' : 'red'}>
+                    {pct(r.score)}
+                  </Badge>
+                </Group>
+              </Accordion.Control>
+              <Accordion.Panel>
+                <Text size="xs" c="dimmed" mb={4}>
+                  {t('llm.bench.expect')}: {r.expect.map((w) => <Code key={w} mr={4}>{w}</Code>)}
+                  {r.missing.length > 0 && <> · {t('llm.bench.missing')}: {r.missing.join(', ')}</>}
+                </Text>
+                <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{r.answer}</Text>
+              </Accordion.Panel>
+            </Accordion.Item>
+          ))}
+        </Accordion>
+      )}
+    </Stack>
+  );
+}
+
+// ------------------------------------------------------------ configuración
+function ConfigTab({ project, onSaved }: { project: Project; onSaved: () => void }) {
+  const { t, errorText } = useI18n();
+  const [cfg, setCfg] = useState<LlmConfig | null>(null);
+  const [models, setModels] = useState<LlmModel[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    projectsApi.config(project.slug).then(setCfg).catch((e) => notifyError(t('common.error'), errorText(e)));
+    projectsApi.models().then(setModels).catch(() => setModels([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.slug]);
+
+  if (!cfg) return null;
+  const save = async () => {
+    setSaving(true);
+    try {
+      setCfg(await projectsApi.saveConfig(project.slug, cfg));
+      notifyOk(t('llm.config.saved'));
+      onSaved();
+    } catch (e) {
+      notifyError(t('common.error'), errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const options = models.map((m) => ({
+    value: m.name, label: `${m.name} · ${m.parameter_size ?? '?'} · ${m.quantization ?? ''} · ${gb(m.size)}`,
+  }));
+  if (!options.some((o) => o.value === cfg.model)) options.unshift({ value: cfg.model, label: cfg.model });
+
+  return (
+    <Card withBorder maw={760}>
+      <Stack>
+        <Select label={t('llm.config.model')} description={t('llm.config.modelHelp')} data={options}
+          value={cfg.model} onChange={(v) => v && setCfg({ ...cfg, model: v })} searchable />
+        <Textarea label={t('llm.config.system')} description={t('llm.config.systemHelp')} autosize minRows={4}
+          value={cfg.system} onChange={(e) => setCfg({ ...cfg, system: e.currentTarget.value })} />
+        <div>
+          <Text size="sm" fw={500}>{t('llm.config.temperature')}: {cfg.temperature}</Text>
+          <Text size="xs" c="dimmed" mb={6}>{t('llm.config.temperatureHelp')}</Text>
+          <Slider min={0} max={2} step={0.05} value={cfg.temperature}
+            onChange={(v) => setCfg({ ...cfg, temperature: v })}
+            marks={[{ value: 0, label: '0' }, { value: 0.7, label: '0.7' }, { value: 2, label: '2' }]} />
+        </div>
+        <NumberInput mt="md" label={t('llm.config.numCtx')} description={t('llm.config.numCtxHelp')}
+          min={256} max={262144} step={1024} value={cfg.num_ctx}
+          onChange={(v) => setCfg({ ...cfg, num_ctx: Number(v) || 4096 })} />
+        <Switch label={t('llm.config.think')} description={t('llm.config.thinkHelp')}
+          checked={cfg.think} onChange={(e) => setCfg({ ...cfg, think: e.currentTarget.checked })} />
+        <Group justify="flex-end">
+          <Button onClick={save} loading={saving}>{t('common.save')}</Button>
+        </Group>
+      </Stack>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ página
+export default function InferencePage({ project }: { project: Project }) {
+  const { t } = useI18n();
+  const [status, setStatus] = useState<LlmStatus | null>(null);
+  const [model, setModel] = useState<string>('');
+
+  const refresh = () => {
+    projectsApi.status().then(setStatus).catch(() => setStatus(null));
+    projectsApi.config(project.slug).then((c) => setModel(c.model)).catch(() => undefined);
+  };
+  useEffect(() => {
+    refresh();
+    const id = window.setInterval(() => projectsApi.status().then(setStatus).catch(() => undefined), 4000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.slug]);
+
+  return (
+    <Stack>
+      <Group justify="space-between">
+        <div>
+          <Title order={3}>{t('nav.inference')}</Title>
+          <Text c="dimmed" size="sm">{t('llm.intro')}</Text>
+        </div>
+        <Group gap="xs">
+          {model && <Badge size="lg" variant="light" color="grape">{model}</Badge>}
+          <Badge size="lg" variant="dot" color={status?.ok ? 'teal' : 'red'}>
+            Ollama {status?.ok ? status.version : t('llm.off')}
+          </Badge>
+        </Group>
+      </Group>
+      {status && !status.ok && (
+        <Alert color="red" icon={<IconAlertTriangle size={18} />} title={t('llm.offTitle')}>
+          {t('llm.offHelp')} <Code>ollama serve</Code> · {status.error}
+        </Alert>
+      )}
+      <Tabs defaultValue="chat" keepMounted>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="chat">{t('llm.tab.chat')}</Tabs.Tab>
+          <Tabs.Tab value="bench">{t('llm.tab.bench')}</Tabs.Tab>
+          <Tabs.Tab value="config">{t('llm.tab.config')}</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="chat"><ChatTab project={project} status={status} /></Tabs.Panel>
+        <Tabs.Panel value="bench"><BenchTab project={project} /></Tabs.Panel>
+        <Tabs.Panel value="config"><ConfigTab project={project} onSaved={refresh} /></Tabs.Panel>
+      </Tabs>
+    </Stack>
+  );
+}

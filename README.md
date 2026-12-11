@@ -539,3 +539,26 @@ examen fijo, grupos con historial, evaluar con otro dataset y reentrenar.
    sin cargar todo en memoria.
 6. **Diferencias entre versiones:** qué cambió (parámetros, columnas, datos)
    entre un modelo de un grupo y el siguiente.
+
+## Proyectos y modelos de lenguaje
+
+Centro de mando trabaja por **proyectos**: cada objetivo vive en `proyectos/<nombre>/`, aislado del resto
+(su ficha `proyecto.json`, su `config/`, su banco de `pruebas/` y su `data/`, que no va a git).
+El proyecto **General** es la carpeta `data/` de siempre, con todo lo creado antes.
+
+```bash
+python3 run.py nuevo "Goles Real Sociedad" --objetivo "Predecir goles a favor"   # ML clásico
+python3 run.py nuevo "Agente de pentesting" --llm                                 # modelo de lenguaje
+python3 run.py proyectos                                                          # lista
+```
+
+También hay un botón en la página **Proyectos**, y un selector arriba para cambiar de proyecto.
+Las páginas de ML clásico (Datos, Entrenar, Modelos...) usan la base de datos del proyecto elegido
+(la API la recibe en la cabecera `X-Project`).
+
+Los proyectos de **modelo de lenguaje** usan [Ollama](https://ollama.com) (`ollama serve`) y tienen la página
+**Inferencia**: conversación en directo, prompt completo, tokens por segundo, tiempo hasta el primer token,
+VRAM de la gráfica y del modelo, configuración (modelo, prompt de sistema, temperatura, contexto, razonamiento)
+y un **banco de preguntas** que guarda cada pasada en `data/banco/` para comparar versiones.
+
+Código: `backend/core/projects.py` y `backend/core/llm/` (sin dependencias del ML clásico).

@@ -316,8 +316,17 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, init);
+/** Proyecto activo: cada petición lo envía en la cabecera X-Project, y el
+ *  backend usa la base de datos y los modelos de ese proyecto. */
+export const currentProject = () => localStorage.getItem('project') || 'general';
+
+function withProject(init?: RequestInit): RequestInit {
+  const headers = new Headers(init?.headers);
+  headers.set('X-Project', currentProject());
+  return { ...init, headers };
+}
+
+async function raiseFor(res: Response): Promise<void> {
   if (!res.ok) {
     let code = 'http_error';
     let message = `${res.status} ${res.statusText}`;
@@ -330,6 +339,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(code, message);
   }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, withProject(init));
+  await raiseFor(res);
   return res.json() as Promise<T>;
 }
 
@@ -401,3 +415,130 @@ export const api = {
   removeFromGroup: (id: number, modelId: number) =>
     request<Group>(`/groups/${id}/models/${modelId}`, { method: 'DELETE' }),
 };
+
+// ------------------------------------------------------------- proyectos y LLM
+
+export type ProjectKind = 'classic' | 'llm';
+
+export interface Project {
+  slug: string;
+  name: string;
+  goal: string;
+  kind: ProjectKind;
+  general: boolean;
+  created_at: string | null;
+  path: string;
+}
+
+export interface GpuStatus {
+  name: string;
+  vram_used_mb: number | null;
+  vram_total_mb: number | null;
+  utilization: number | null;
+  temperature: number | null;
+}
+
+export interface LoadedModel { name: string; size: number; size_vram: number; context_length: number | null }
+
+export interface LlmStatus {
+  ok: boolean;
+  url: string;
+  version?: string;
+  error?: string;
+  gpu: GpuStatus | null;
+  loaded: LoadedModel[];
+}
+
+export interface LlmModel {
+  name: string;
+  size: number;
+  parameter_size: string | null;
+  quantization: string | null;
+  family: string | null;
+}
+
+export interface LlmConfig {
+  model: string;
+  system: string;
+  temperature: number;
+  num_ctx: number;
+  think: boolean;
+}
+
+export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+
+export interface ChatStats {
+  output_tokens: number | null;
+  tokens_per_second: number | null;
+  prompt_tokens: number | null;
+  prompt_tokens_per_second: number | null;
+  load_ms: number | null;
+  total_ms: number | null;
+  first_token_ms: number | null;
+  done_reason: string | null;
+  gpu_before: GpuStatus | null;
+  gpu_after: GpuStatus | null;
+  loaded_models: LoadedModel[];
+}
+
+export type ChatEvent =
+  | { type: 'prompt'; model: string; messages: { role: string; content: string }[]; options: Record<string, unknown>; think: boolean }
+  | { type: 'thinking'; text: string }
+  | { type: 'token'; text: string }
+  | { type: 'stats'; stats: ChatStats }
+  | { type: 'error'; code: string; message: string };
+
+export interface BenchQuestion { id: string; question: string; expect: string[] }
+export interface BenchResult extends BenchQuestion {
+  answer: string;
+  score: number | null;
+  missing: string[];
+  tokens_per_second: number | null;
+  output_tokens: number | null;
+  total_ms: number | null;
+}
+export interface BenchRun {
+  at: string;
+  config: LlmConfig;
+  questions: number;
+  mean_score: number | null;
+  mean_tokens_per_second: number | null;
+  results: BenchResult[];
+}
+
+export const projectsApi = {
+  list: () => request<Project[]>('/projects'),
+  create: (name: string, goal: string, kind: ProjectKind) =>
+    request<Project>('/projects', json('POST', { name, goal, kind })),
+  status: () => request<LlmStatus>('/llm/status'),
+  models: () => request<LlmModel[]>('/llm/models'),
+  config: (slug: string) => request<LlmConfig>(`/projects/${slug}/llm/config`),
+  saveConfig: (slug: string, cfg: LlmConfig) =>
+    request<LlmConfig>(`/projects/${slug}/llm/config`, json('PUT', cfg)),
+  bench: (slug: string) => request<{ questions: BenchQuestion[]; runs: BenchRun[] }>(`/projects/${slug}/llm/bench`),
+  runBench: (slug: string) => request<BenchRun>(`/projects/${slug}/llm/bench`, { method: 'POST' }),
+};
+
+/** Chat en directo: lee los eventos SSE del backend según llegan. */
+export async function chatStream(
+  slug: string, messages: ChatMessage[], onEvent: (ev: ChatEvent) => void, signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch(`/api/projects/${slug}/llm/chat`, { ...json('POST', { messages }), signal });
+  await raiseFor(res);
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf('\n\n')) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      for (const line of block.split('\n')) {
+        if (line.startsWith('data: ')) onEvent(JSON.parse(line.slice(6)) as ChatEvent);
+      }
+    }
+  }
+}

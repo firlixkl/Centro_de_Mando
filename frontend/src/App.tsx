@@ -1,22 +1,31 @@
-// Esqueleto visual: barra superior (idioma y tema), menú lateral y la página activa.
-import { useState } from 'react';
+// Esqueleto visual: barra superior (proyecto, idioma y tema), menú lateral y la página activa.
+import { useEffect, useState } from 'react';
 import {
-  ActionIcon, AppShell, Burger, Group, NavLink, SegmentedControl, Title, Tooltip,
+  ActionIcon, AppShell, Burger, Divider, Group, NavLink, SegmentedControl, Select, Title, Tooltip,
   useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconBrain, IconDatabase, IconFolders, IconMoon, IconScale, IconSun, IconTargetArrow } from '@tabler/icons-react';
+import {
+  IconBrain, IconDatabase, IconFolders, IconLayoutGrid, IconMessageChatbot, IconMoon, IconScale, IconSun,
+  IconTargetArrow,
+} from '@tabler/icons-react';
 import { useI18n, type I18nKey } from './i18n';
-import type { Lang } from './api';
+import { currentProject, projectsApi, type Lang, type Project } from './api';
 import DatasetsPage from './pages/DatasetsPage';
 import TrainPage from './pages/TrainPage';
 import ModelsPage from './pages/ModelsPage';
 import ComparePage from './pages/ComparePage';
 import GroupsPage from './pages/GroupsPage';
+import ProjectsPage from './pages/ProjectsPage';
+import InferencePage from './pages/InferencePage';
 
-type Page = 'data' | 'train' | 'models' | 'groups' | 'compare';
+type Page = 'projects' | 'inference' | 'data' | 'train' | 'models' | 'groups' | 'compare';
 
-const PAGES: { key: Page; label: I18nKey; icon: typeof IconDatabase }[] = [
+// Páginas según el tipo de proyecto: ML clásico (tablas) o modelo de lenguaje.
+const LLM_PAGES: { key: Page; label: I18nKey; icon: typeof IconDatabase }[] = [
+  { key: 'inference', label: 'nav.inference', icon: IconMessageChatbot },
+];
+const CLASSIC_PAGES: { key: Page; label: I18nKey; icon: typeof IconDatabase }[] = [
   { key: 'data', label: 'nav.data', icon: IconDatabase },
   { key: 'train', label: 'nav.train', icon: IconTargetArrow },
   { key: 'models', label: 'nav.models', icon: IconBrain },
@@ -26,16 +35,38 @@ const PAGES: { key: Page; label: I18nKey; icon: typeof IconDatabase }[] = [
 
 export default function App() {
   const { t, lang, setLang } = useI18n();
-  const [page, setPage] = useState<Page>(() => (localStorage.getItem('page') as Page) || 'data');
+  const [page, setPage] = useState<Page>(() => (localStorage.getItem('page') as Page) || 'projects');
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [slug, setSlug] = useState(currentProject);
+  const project = projects.find((p) => p.slug === slug) ?? null;
+  const pages = project?.kind === 'llm' ? LLM_PAGES : CLASSIC_PAGES;
+
+  const loadProjects = () => projectsApi.list().then((list) => {
+    setProjects(list);
+    if (!list.some((p) => p.slug === currentProject())) openProject('general');
+  }).catch(() => undefined);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { loadProjects(); }, []);
+
+  // Si la página guardada no existe en este tipo de proyecto, vuelve a Proyectos.
+  useEffect(() => {
+    if (project && page !== 'projects' && !pages.some((p) => p.key === page)) go('projects');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project, page]);
+
+  function openProject(s: string) {
+    localStorage.setItem('project', s);
+    setSlug(s);
+  }
   const [opened, { toggle, close }] = useDisclosure();
   const { setColorScheme } = useMantineColorScheme();
   const scheme = useComputedColorScheme('dark');
 
-  const go = (p: Page) => {
+  function go(p: Page) {
     localStorage.setItem('page', p);
     setPage(p);
     close();
-  };
+  }
 
   return (
     <AppShell
@@ -51,6 +82,9 @@ export default function App() {
             <Title order={4}>{t('app.title')}</Title>
           </Group>
           <Group gap="xs">
+            <Select size="xs" w={220} aria-label={t('nav.projects')} allowDeselect={false}
+              value={slug} data={projects.map((p) => ({ value: p.slug, label: p.name }))}
+              onChange={(v) => v && openProject(v)} />
             <SegmentedControl
               size="xs"
               value={lang}
@@ -72,7 +106,10 @@ export default function App() {
       </AppShell.Header>
 
       <AppShell.Navbar p="sm">
-        {PAGES.map(({ key, label, icon: Icon }) => (
+        <NavLink label={t('nav.projects')} leftSection={<IconLayoutGrid size={18} />}
+          active={page === 'projects'} onClick={() => go('projects')} style={{ borderRadius: 8 }} />
+        <Divider my="xs" label={project?.name} labelPosition="left" />
+        {pages.map(({ key, label, icon: Icon }) => (
           <NavLink
             key={key}
             label={t(label)}
@@ -84,7 +121,13 @@ export default function App() {
         ))}
       </AppShell.Navbar>
 
-      <AppShell.Main>
+      {/* key={slug}: al cambiar de proyecto las páginas se recargan con sus datos. */}
+      <AppShell.Main key={slug}>
+        {page === 'projects' && (
+          <ProjectsPage current={slug} onChanged={loadProjects}
+            onOpen={(p) => { openProject(p.slug); go(p.kind === 'llm' ? 'inference' : 'data'); }} />
+        )}
+        {page === 'inference' && project?.kind === 'llm' && <InferencePage project={project} />}
         {page === 'data' && <DatasetsPage />}
         {page === 'train' && <TrainPage />}
         {page === 'models' && <ModelsPage />}
