@@ -309,9 +309,11 @@ export interface CleanResult {
   dataset?: Dataset;
 }
 
-/** Error con el código estable que devuelve el backend (se traduce en la UI). */
+/** Error con el código estable que devuelve el backend (se traduce en la UI).
+ *  `status`, `method` y `path` dicen qué petición falló, para que el mensaje
+ *  sirva para arreglarlo y no sea un simple «Not Found». */
 export class ApiError extends Error {
-  constructor(public code: string, message: string) {
+  constructor(public code: string, message: string, public status = 0, public method = 'GET', public path = '') {
     super(message);
   }
 }
@@ -326,24 +328,40 @@ function withProject(init?: RequestInit): RequestInit {
   return { ...init, headers };
 }
 
-async function raiseFor(res: Response): Promise<void> {
-  if (!res.ok) {
-    let code = 'http_error';
-    let message = `${res.status} ${res.statusText}`;
-    try {
-      const body = await res.json();
-      code = body.code ?? code;
-      message = body.message ?? JSON.stringify(body.detail ?? body);
-    } catch {
-      /* respuesta sin JSON */
-    }
-    throw new ApiError(code, message);
+async function raiseFor(res: Response, method = 'GET'): Promise<void> {
+  if (res.ok) return;
+  const path = new URL(res.url, window.location.href).pathname;
+  let code = '';
+  let message = `${res.status} ${res.statusText}`;
+  try {
+    const body = await res.json();
+    code = body.code ?? '';
+    message = body.message ?? JSON.stringify(body.detail ?? body);
+  } catch {
+    /* respuesta sin JSON */
   }
+  // Sin código propio, el error no viene de nuestra lógica sino del servidor:
+  // ruta inexistente (otro programa en el puerto o backend antiguo) o backend caído.
+  if (!code) code = res.status === 404 ? 'route_not_found' : res.status >= 500 ? 'backend_down' : 'http_error';
+  throw new ApiError(code, message, res.status, method, path);
+}
+
+/** Fallo de red (el servidor ni contesta): también con la ruta. */
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  const method = init?.method ?? 'GET';
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, init);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new ApiError('backend_down', (e as Error).message, 0, method, `/api${path}`);
+  }
+  await raiseFor(res, method);
+  return res;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, withProject(init));
-  await raiseFor(res);
+  const res = await send(path, withProject(init));
   return res.json() as Promise<T>;
 }
 
@@ -506,7 +524,10 @@ export interface BenchRun {
   results: BenchResult[];
 }
 
+export interface Health { ok: boolean; app?: string; version?: string }
+
 export const projectsApi = {
+  health: () => request<Health>('/health'),
   list: () => request<Project[]>('/projects'),
   create: (name: string, goal: string, kind: ProjectKind) =>
     request<Project>('/projects', json('POST', { name, goal, kind })),
@@ -523,8 +544,7 @@ export const projectsApi = {
 export async function chatStream(
   slug: string, messages: ChatMessage[], onEvent: (ev: ChatEvent) => void, signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(`/api/projects/${slug}/llm/chat`, { ...json('POST', { messages }), signal });
-  await raiseFor(res);
+  const res = await send(`/projects/${slug}/llm/chat`, { ...json('POST', { messages }), signal });
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();
   let buffer = '';

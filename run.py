@@ -79,56 +79,118 @@ def setup_frontend() -> None:
         stamp.write_text(digest(FRONTEND / "package.json"))
 
 
-def wait_for_port(port: int, timeout: float = 60) -> bool:
+def port_in_use(port: int) -> bool:
     import socket
+    for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        try:
+            with socket.socket(family) as s:
+                s.settimeout(0.3)
+                if s.connect_ex((host, port)) == 0:
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def pick_port(port: int, env_name: str, what: str) -> int:
+    """Si el puerto está ocupado por otro programa: con el puerto elegido a mano
+    se para con un mensaje claro; si es el de por defecto, se busca uno libre."""
+    if not port_in_use(port):
+        return port
+    if env_name in os.environ:
+        fail(f"El puerto {port} ({what}) ya lo está usando otro programa.\n"
+             f"Cierra ese programa o elige otro puerto, por ejemplo: {env_name}={port + 1} python3 run.py")
+    for candidate in range(port + 1, port + 50):
+        if not port_in_use(candidate):
+            say(f"El puerto {port} ({what}) está ocupado por otro programa; uso el {candidate}.")
+            return candidate
+    fail(f"No encuentro un puerto libre para {what} entre {port} y {port + 49}.")
+
+
+def wait_for_backend(port: int, proc: subprocess.Popen, timeout: float = 60) -> bool:
+    """Espera a que responda NUESTRA API (no otro programa en el mismo puerto)."""
+    import json
+    import urllib.request
     end = time.time() + timeout
     while time.time() < end:
-        with socket.socket() as s:
-            if s.connect_ex(("127.0.0.1", port)) == 0:
-                return True
+        if proc.poll() is not None:
+            return False
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=1) as r:
+                if json.load(r).get("app") == "centro-de-mando":
+                    return True
+        except (OSError, ValueError):
+            pass
         time.sleep(0.3)
     return False
+
+
+def stop(procs: list[subprocess.Popen]) -> None:
+    """Para cada proceso y sus hijos (npm lanza vite como hijo: que no quede huérfano)."""
+    for p in procs:
+        if p.poll() is None:
+            if IS_WINDOWS:
+                p.terminate()
+            else:
+                try:
+                    os.killpg(p.pid, signal.SIGINT)
+                except ProcessLookupError:
+                    pass
+    for p in procs:
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            if IS_WINDOWS:
+                p.kill()
+            else:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
 
 
 def start() -> None:
     setup_backend()
     setup_frontend()
-    env = {**os.environ, "CDM_API_PORT": str(API_PORT)}
-    procs = [
-        subprocess.Popen(
-            [str(VENV_PY), "-m", "uvicorn", "--factory", "api.main:create_app",
-             "--host", "127.0.0.1", "--port", str(API_PORT), "--reload"],
-            cwd=BACKEND, env=env,
-        ),
-        subprocess.Popen(
-            [NPM, "run", "dev", "--", "--port", str(UI_PORT), "--strictPort"],
-            cwd=FRONTEND, env=env,
-        ),
-    ]
-    url = f"http://localhost:{UI_PORT}"
-    if wait_for_port(UI_PORT):
-        say(f"Listo: interfaz en {url}  ·  API en http://localhost:{API_PORT}/docs")
-        say("Pulsa Ctrl+C para parar.")
-        if not os.environ.get("CDM_NO_BROWSER"):
-            webbrowser.open(url)
+    api_port = pick_port(API_PORT, "CDM_API_PORT", "API")
+    ui_port = pick_port(UI_PORT, "CDM_UI_PORT", "interfaz")
+    env = {**os.environ, "CDM_API_PORT": str(api_port)}
+    group = {} if IS_WINDOWS else {"start_new_session": True}
+    procs: list[subprocess.Popen] = []
     try:
+        api = subprocess.Popen(
+            [str(VENV_PY), "-m", "uvicorn", "--factory", "api.main:create_app",
+             "--host", "127.0.0.1", "--port", str(api_port), "--reload"],
+            cwd=BACKEND, env=env, **group)
+        procs.append(api)
+        if not wait_for_backend(api_port, api):
+            fail(f"La API no ha arrancado en el puerto {api_port}. Mira el error de arriba.")
+        procs.append(subprocess.Popen(
+            [NPM, "run", "dev", "--", "--port", str(ui_port), "--strictPort"],
+            cwd=FRONTEND, env=env, **group))
+        url = f"http://localhost:{ui_port}"
+        if wait_for_port(ui_port):
+            say(f"Listo: interfaz en {url}  ·  API en http://localhost:{api_port}/docs")
+            say("Pulsa Ctrl+C para parar.")
+            if not os.environ.get("CDM_NO_BROWSER"):
+                webbrowser.open(url)
         while all(p.poll() is None for p in procs):
             time.sleep(0.5)
+        say("Uno de los servidores se ha parado (mira el error de arriba).")
     except KeyboardInterrupt:
         pass
     finally:
         say("Parando...")
-        for p in procs:
-            if p.poll() is None:
-                if IS_WINDOWS:
-                    p.terminate()
-                else:
-                    p.send_signal(signal.SIGINT)
-        for p in procs:
-            try:
-                p.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                p.kill()
+        stop(procs)
+
+
+def wait_for_port(port: int, timeout: float = 60) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        if port_in_use(port):
+            return True
+        time.sleep(0.3)
+    return False
 
 
 def projects_manager():

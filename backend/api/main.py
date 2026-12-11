@@ -147,7 +147,7 @@ def create_app(data_dir: str | Path | None = None, projects_dir: str | Path | No
         yield
         hub.shutdown()  # al parar el servidor, cancela entrenamientos en curso
 
-    app = FastAPI(title="Centro de mando ML", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Centro de mando ML", version="0.3.0", lifespan=lifespan)
     app.state.hub = hub
     app.state.ws = hub.workspace(GENERAL)
     app.add_middleware(
@@ -166,7 +166,9 @@ def create_app(data_dir: str | Path | None = None, projects_dir: str | Path | No
     # ---------------------------------------------------------------- general
     @api.get("/health")
     def health():
-        return {"ok": True}
+        # `app` permite al lanzador y a la interfaz comprobar que hablan con
+        # Centro de mando y no con otro programa que ocupe el mismo puerto.
+        return {"ok": True, "app": "centro-de-mando", "version": app.version}
 
     @api.get("/algorithms")
     def list_algorithms():

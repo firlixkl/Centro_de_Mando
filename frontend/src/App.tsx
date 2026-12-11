@@ -1,16 +1,16 @@
 // Esqueleto visual: barra superior (proyecto, idioma y tema), menú lateral y la página activa.
 import { useEffect, useState } from 'react';
 import {
-  ActionIcon, AppShell, Burger, Divider, Group, NavLink, SegmentedControl, Select, Title, Tooltip,
+  ActionIcon, Alert, AppShell, Burger, Button, Divider, Group, NavLink, SegmentedControl, Select, Title, Tooltip,
   useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
-  IconBrain, IconDatabase, IconFolders, IconLayoutGrid, IconMessageChatbot, IconMoon, IconScale, IconSun,
+  IconAlertTriangle, IconBrain, IconDatabase, IconFolders, IconLayoutGrid, IconMessageChatbot, IconMoon, IconScale, IconSun,
   IconTargetArrow,
 } from '@tabler/icons-react';
 import { useI18n, type I18nKey } from './i18n';
-import { currentProject, projectsApi, type Lang, type Project } from './api';
+import { ApiError, currentProject, projectsApi, type Lang, type Project } from './api';
 import DatasetsPage from './pages/DatasetsPage';
 import TrainPage from './pages/TrainPage';
 import ModelsPage from './pages/ModelsPage';
@@ -41,12 +41,18 @@ export default function App() {
   const project = projects.find((p) => p.slug === slug) ?? null;
   const pages = project?.kind === 'llm' ? LLM_PAGES : CLASSIC_PAGES;
 
+  // Comprobación de arranque: ¿la API que contesta es Centro de mando?
+  const [health, setHealth] = useState<'ok' | 'wrongApp' | 'down' | null>(null);
+  const checkHealth = () => projectsApi.health()
+    .then((h) => { setHealth(h.app === 'centro-de-mando' ? 'ok' : 'wrongApp'); if (h.app === 'centro-de-mando') loadProjects(); })
+    .catch((e) => setHealth(e instanceof ApiError && e.code === 'route_not_found' ? 'wrongApp' : 'down'));
+
   const loadProjects = () => projectsApi.list().then((list) => {
     setProjects(list);
     if (!list.some((p) => p.slug === currentProject())) openProject('general');
   }).catch(() => undefined);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { loadProjects(); }, []);
+  useEffect(() => { checkHealth(); }, []);
 
   // Si la página guardada no existe en este tipo de proyecto, vuelve a Proyectos.
   useEffect(() => {
@@ -123,6 +129,13 @@ export default function App() {
 
       {/* key={slug}: al cambiar de proyecto las páginas se recargan con sus datos. */}
       <AppShell.Main key={slug}>
+        {health && health !== 'ok' && (
+          <Alert color="red" mb="lg" icon={<IconAlertTriangle size={20} />} title={t('health.title')}>
+            {t(health === 'wrongApp' ? 'health.wrongApp' : 'health.down')}
+            <Button size="xs" variant="white" color="red" ml="md" onClick={checkHealth}>{t('health.retry')}</Button>
+          </Alert>
+        )}
+        {health === 'ok' && (<>
         {page === 'projects' && (
           <ProjectsPage current={slug} onChanged={loadProjects}
             onOpen={(p) => { openProject(p.slug); go(p.kind === 'llm' ? 'inference' : 'data'); }} />
@@ -138,6 +151,7 @@ export default function App() {
           }} />
         )}
         {page === 'compare' && <ComparePage />}
+        </>)}
       </AppShell.Main>
     </AppShell>
   );

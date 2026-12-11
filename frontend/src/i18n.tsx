@@ -511,6 +511,13 @@ const es = {
   'errors.ollama_error': 'Ollama ha devuelto un error.',
   'errors.invalid_messages': 'La conversación no es válida.',
   'errors.invalid_bench': 'El banco de preguntas tiene un error.',
+  'errors.route_not_found': 'El servidor no conoce esta ruta. Suele pasar cuando otro programa ocupa el puerto de la API o el backend es una versión antigua: para todo y vuelve a lanzar python3 run.py.',
+  'errors.backend_down': 'El backend de Centro de mando no responde. Comprueba que python3 run.py sigue en marcha y mira la terminal.',
+  'errors.http_error': 'El servidor ha rechazado la petición.',
+  'health.title': 'La interfaz no está hablando con Centro de mando',
+  'health.wrongApp': 'En el puerto de la API responde otro programa (por ejemplo, otro proyecto tuyo en el puerto 8000). Para esta ventana y vuelve a lanzar python3 run.py: ahora elige solo un puerto libre.',
+  'health.down': 'El backend no responde. Mira la terminal donde lanzaste python3 run.py.',
+  'health.retry': 'Reintentar',
 };
 
 type Key = keyof typeof es;
@@ -1023,6 +1030,13 @@ const en: Record<Key, string> = {
   'errors.ollama_error': 'Ollama returned an error.',
   'errors.invalid_messages': 'The chat is not valid.',
   'errors.invalid_bench': 'The question bench has an error.',
+  'errors.route_not_found': 'The server does not know this route. This usually means another program is using the API port or the backend is outdated: stop everything and run python3 run.py again.',
+  'errors.backend_down': 'The Centro de mando backend is not answering. Check that python3 run.py is still running and look at the terminal.',
+  'errors.http_error': 'The server rejected the request.',
+  'health.title': 'The interface is not talking to Centro de mando',
+  'health.wrongApp': 'Another program answers on the API port (for example another project on port 8000). Stop this and run python3 run.py again: it now picks a free port.',
+  'health.down': 'The backend is not answering. Look at the terminal where you ran python3 run.py.',
+  'health.retry': 'Retry',
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { es, en };
@@ -1057,7 +1071,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const errorText: I18n['errorText'] = (err) => {
     if (err instanceof ApiError) {
       const key = `errors.${err.code}` as Key;
-      return key in DICTS[lang] ? `${DICTS[lang][key]} (${err.message})` : err.message;
+      const where = err.path ? ` [${err.method} ${err.path}${err.status ? ` → ${err.status}` : ''}]` : '';
+      if (key in DICTS[lang]) {
+        let text = DICTS[lang][key];
+        for (const [k, v] of Object.entries({ path: err.path, status: err.status })) text = text.split(`{${k}}`).join(String(v));
+        // Si el texto traducido ya lo explica todo, el detalle técnico va al final.
+        return `${text}${where}${err.message && !['route_not_found', 'backend_down'].includes(err.code) ? ` (${err.message})` : ''}`;
+      }
+      return `${err.message}${where}`;
     }
     return err instanceof Error ? err.message : String(err);
   };

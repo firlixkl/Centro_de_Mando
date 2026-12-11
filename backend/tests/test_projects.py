@@ -65,3 +65,9 @@ def test_projects_are_isolated(tmp_path, csv_file):
     assert bad.status_code == 404 and bad.json()["code"] == "project_not_found"
     dup = client.post("/api/projects", json={"name": "goles"})
     assert dup.status_code == 409
+
+
+def test_health_identifies_the_app(tmp_path):
+    """El lanzador y la interfaz usan esto para no hablar con otro programa del mismo puerto."""
+    h = TestClient(create_app(tmp_path / "data")).get("/api/health").json()
+    assert h["ok"] and h["app"] == "centro-de-mando"
