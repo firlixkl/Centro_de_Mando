@@ -7,6 +7,9 @@
 - think: si el modelo razona en voz alta antes de responder (los que lo admiten).
 - repeat_penalty: castigo a repetir lo ya escrito (1 = ninguno). Los modelos
   pequeños tienden a repetirse en bucle; 1.1-1.2 suele bastar.
+- rag_enabled / rag_top_k / rag_min_score / embed_model: RAG. Si está activo, en
+  cada pregunta se buscan los `rag_top_k` fragmentos de `conocimiento/` más
+  parecidos (con nota >= rag_min_score) y se añaden al prompt de sistema.
 - num_predict: máximo de tokens por respuesta. Sin límite, un modelo pequeño
   puede entrar en bucle y escribir sin parar (y bloquear a Ollama, que atiende
   las peticiones de una en una).
@@ -32,6 +35,10 @@ class LLMConfig:
     think: bool = DEFAULT_LLM_CONFIG["think"]
     num_predict: int = DEFAULT_LLM_CONFIG["num_predict"]
     repeat_penalty: float = DEFAULT_LLM_CONFIG["repeat_penalty"]
+    rag_enabled: bool = DEFAULT_LLM_CONFIG["rag_enabled"]
+    rag_top_k: int = DEFAULT_LLM_CONFIG["rag_top_k"]
+    rag_min_score: float = DEFAULT_LLM_CONFIG["rag_min_score"]
+    embed_model: str = DEFAULT_LLM_CONFIG["embed_model"]
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "LLMConfig":
@@ -48,6 +55,8 @@ class LLMConfig:
             self.num_ctx = int(self.num_ctx)
             self.num_predict = int(self.num_predict)
             self.repeat_penalty = float(self.repeat_penalty)
+            self.rag_top_k = int(self.rag_top_k)
+            self.rag_min_score = float(self.rag_min_score)
         except (TypeError, ValueError) as exc:
             raise CoreError("invalid_param", "Invalid number in the config") from exc
         if not 0 <= self.temperature <= 2:
@@ -58,6 +67,13 @@ class LLMConfig:
             raise CoreError("invalid_param", "num_predict must be between 16 and 32768", param="num_predict")
         if not 1 <= self.repeat_penalty <= 2:
             raise CoreError("invalid_param", "repeat_penalty must be between 1 and 2", param="repeat_penalty")
+        if not 1 <= self.rag_top_k <= 12:
+            raise CoreError("invalid_param", "rag_top_k must be between 1 and 12", param="rag_top_k")
+        if not 0 <= self.rag_min_score <= 1:
+            raise CoreError("invalid_param", "rag_min_score must be between 0 and 1", param="rag_min_score")
+        if not str(self.embed_model).strip():
+            raise CoreError("invalid_param", "The embedding model is empty", param="embed_model")
+        self.rag_enabled = bool(self.rag_enabled)
         self.think = bool(self.think)
 
     def options(self) -> dict[str, Any]:

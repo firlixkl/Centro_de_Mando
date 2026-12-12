@@ -8,12 +8,12 @@ import queue
 import threading
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from core import CoreError
-from core.llm import LLMConfig, Ollama, bench, inference, load_config, save_config
+from core.llm import LLMConfig, Ollama, bench, inference, load_config, rag, save_config
 from core.llm.gpu import gpu_status
 from core.projects import Projects
 
@@ -26,6 +26,11 @@ class ProjectBody(BaseModel):
     kind: str = "classic"
 
 
+class SearchBody(BaseModel):
+    query: str
+    k: int | None = None
+
+
 class ChatBody(BaseModel):
     messages: list[dict[str, Any]] = Field(default_factory=list)
     model: str | None = None  # para comparar: usa otro modelo con el resto de la configuración
@@ -34,6 +39,14 @@ class ChatBody(BaseModel):
 def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
     client = client or Ollama()
     runner = bench.BenchRunner()
+    indexer = bench.BenchRunner()   # mismo mecanismo: trabajo en segundo plano con progreso
+
+    def retriever(slug: str, cfg: LLMConfig):
+        """Función que busca fragmentos para una pregunta (o None si el RAG está apagado)."""
+        if not cfg.rag_enabled:
+            return None
+        data = projects.data_dir(slug)
+        return lambda q: rag.search(client, cfg.embed_model, data, q, cfg.rag_top_k, cfg.rag_min_score)
     r = APIRouter(prefix="/api")
 
     # -------------------------------------------------------------- proyectos
@@ -94,7 +107,8 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
             def produce():
                 try:
                     for ev in inference.chat(client, cfg, body.messages,
-                                             log_dir=projects.data_dir(slug), should_stop=stop.is_set):
+                                             log_dir=projects.data_dir(slug), should_stop=stop.is_set,
+                                             retrieve=retriever(slug, cfg)):
                         q.put(ev)
                 except CoreError as exc:
                     q.put({"type": "error", "code": exc.code, "message": exc.message})
@@ -143,7 +157,8 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
         cfg = load_config(folder)
         if not bench.load_questions(folder):
             raise CoreError("invalid_bench", "pruebas/preguntas.jsonl has no questions")
-        return runner.start(slug, lambda **kw: bench.run(client, cfg, folder, projects.data_dir(slug), **kw))
+        return runner.start(slug, lambda **kw: bench.run(client, cfg, folder, projects.data_dir(slug),
+                                                          retrieve=retriever(slug, cfg), **kw))
 
     @r.get("/projects/{slug}/llm/bench/status")
     def bench_status(slug: str):
@@ -154,5 +169,43 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
     def bench_cancel(slug: str):
         projects.path(slug)
         return runner.cancel(slug)
+
+    # --------------------------------------------------------------------- RAG
+    @r.get("/projects/{slug}/rag")
+    def rag_status(slug: str):
+        return rag.status(projects.path(slug), projects.data_dir(slug))
+
+    @r.post("/projects/{slug}/rag/docs")
+    def rag_upload(slug: str, file: UploadFile = File(...)):
+        folder = projects.path(slug)
+        content = file.file.read(rag.MAX_DOC_BYTES + 1)
+        return {"name": rag.save_doc(folder, file.filename or "", content)}
+
+    @r.delete("/projects/{slug}/rag/docs/{name}")
+    def rag_delete(slug: str, name: str):
+        rag.delete_doc(projects.path(slug), name)
+        return {"ok": True}
+
+    @r.post("/projects/{slug}/rag/index")
+    def rag_index(slug: str):
+        """Indexa en segundo plano; el progreso se consulta en GET .../rag/index/status."""
+        folder = projects.path(slug)
+        cfg = load_config(folder)
+        return indexer.start(slug, lambda **kw: rag.build_index(
+            client, cfg.embed_model, folder, projects.data_dir(slug), **kw))
+
+    @r.get("/projects/{slug}/rag/index/status")
+    def rag_index_status(slug: str):
+        projects.path(slug)
+        return indexer.status(slug)
+
+    @r.post("/projects/{slug}/rag/search")
+    def rag_search(slug: str, body: SearchBody):
+        """Probar la búsqueda sin preguntar al modelo: qué fragmentos encontraría."""
+        cfg = load_config(projects.path(slug))
+        if not body.query.strip():
+            raise CoreError("invalid_messages", "Empty query")
+        return rag.search(client, cfg.embed_model, projects.data_dir(slug), body.query,
+                          body.k or cfg.rag_top_k, 0.0)
 
     return r

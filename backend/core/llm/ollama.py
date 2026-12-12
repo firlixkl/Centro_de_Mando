@@ -76,6 +76,21 @@ class Ollama:
         if res.status_code != 200:
             raise CoreError("ollama_error", res.text, status=502)
 
+    def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        """Vectores (embeddings) de varios textos con un modelo de embeddings."""
+        try:
+            res = self._client.post("/api/embed", json={"model": model, "input": texts,
+                                                        "keep_alive": KEEP_ALIVE})
+        except httpx.HTTPError as exc:
+            raise CoreError("ollama_unreachable",
+                            f"Ollama is not answering at {self.base_url}: {exc}", status=503) from exc
+        if res.status_code == 404:
+            raise CoreError("ollama_model_missing", f"Model {model!r} is not downloaded", status=502,
+                            model=model)
+        if res.status_code != 200:
+            raise CoreError("ollama_error", res.text, status=502)
+        return res.json()["embeddings"]
+
     def unload(self, model: str) -> None:
         """Saca el modelo de la GPU (keep_alive=0). Se vuelve a cargar solo al usarlo."""
         try:

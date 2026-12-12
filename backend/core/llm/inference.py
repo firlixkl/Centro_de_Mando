@@ -24,6 +24,7 @@ from ..errors import CoreError
 from .config import LLMConfig
 from .gpu import gpu_status
 from .ollama import Ollama
+from .rag import context_block
 
 NS = 1e9  # Ollama da los tiempos en nanosegundos
 ROLES = ("user", "assistant")
@@ -87,8 +88,8 @@ class ThinkSplitter:
         return [(kind, text)]
 
 
-def build_messages(cfg: LLMConfig, history: list[dict]) -> list[dict]:
-    """Prompt completo: el de sistema delante y luego la conversación."""
+def build_messages(cfg: LLMConfig, history: list[dict], context: str = "") -> list[dict]:
+    """Prompt completo: el de sistema (+ fragmentos del RAG) delante y luego la conversación."""
     msgs = []
     for m in history:
         if m.get("role") not in ROLES or not isinstance(m.get("content"), str):
@@ -96,7 +97,8 @@ def build_messages(cfg: LLMConfig, history: list[dict]) -> list[dict]:
         msgs.append({"role": m["role"], "content": m["content"]})
     if not msgs or msgs[-1]["role"] != "user" or not msgs[-1]["content"].strip():
         raise CoreError("invalid_messages", "The last message must be a non-empty user message")
-    system = [{"role": "system", "content": cfg.system}] if cfg.system.strip() else []
+    system_text = (cfg.system.strip() + context).strip()
+    system = [{"role": "system", "content": system_text}] if system_text else []
     return system + msgs
 
 
@@ -128,13 +130,21 @@ def stats_from(final: dict, started: float, first_token: float | None,
 
 def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | None = None,
          gpu: Callable[[], dict | None] = gpu_status,
-         should_stop: Callable[[], bool] = lambda: False) -> Iterator[dict]:
+         should_stop: Callable[[], bool] = lambda: False,
+         retrieve: Callable[[str], list[dict]] | None = None) -> Iterator[dict]:
     """Genera eventos: prompt, thinking*, token*, stats (o error).
 
     Si `should_stop()` se vuelve cierto (el usuario pulsa Parar o cierra la
     página), se corta la conexión con Ollama y este deja de generar."""
-    messages = build_messages(cfg, history)
+    build_messages(cfg, history)  # valida antes de buscar nada
     started = time.perf_counter()
+    fragments: list[dict] = []
+    if cfg.rag_enabled and retrieve is not None:
+        t0 = time.perf_counter()
+        fragments = retrieve(history[-1]["content"])
+        yield {"type": "rag", "fragments": fragments,
+               "ms": round((time.perf_counter() - t0) * 1000, 1)}
+    messages = build_messages(cfg, history, context_block(fragments) if fragments else "")
     gpu_before = gpu()
     yield {"type": "prompt", "model": cfg.model, "messages": messages, "options": cfg.options(),
            "think": cfg.think}
@@ -176,6 +186,7 @@ def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | No
     if log_dir is not None:
         record = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                   "config": cfg.to_dict(), "messages": messages, "thinking": "".join(thinking),
+                  "rag": [{k: f[k] for k in ("doc", "n", "score")} for f in fragments],
                   "answer": "".join(answer), "stats": stats}
         log_dir.mkdir(parents=True, exist_ok=True)
         with open(log_dir / "conversaciones.jsonl", "a", encoding="utf-8") as fh:
@@ -183,11 +194,14 @@ def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | No
 
 
 def complete(client: Ollama, cfg: LLMConfig, question: str,
-             should_stop: Callable[[], bool] = lambda: False) -> dict:
+             should_stop: Callable[[], bool] = lambda: False,
+             retrieve: Callable[[str], list[dict]] | None = None) -> dict:
     """Respuesta completa, sin streaming (para el banco de preguntas)."""
-    out = {"answer": "", "thinking": "", "stats": {}}
+    out = {"answer": "", "thinking": "", "stats": {}, "rag": []}
     for ev in chat(client, cfg, [{"role": "user", "content": question}], gpu=lambda: None,
-                   should_stop=should_stop):
+                   should_stop=should_stop, retrieve=retrieve):
+        if ev["type"] == "rag":
+            out["rag"] = [{k: f[k] for k in ("doc", "n", "score")} for f in ev["fragments"]]
         if ev["type"] == "token":
             out["answer"] += ev["text"]
         elif ev["type"] == "thinking":

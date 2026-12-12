@@ -37,6 +37,10 @@ DEFAULT_LLM_CONFIG = {
     "think": False,
     "num_predict": 1024,
     "repeat_penalty": 1.1,
+    "rag_enabled": False,
+    "rag_top_k": 4,
+    "rag_min_score": 0.45,
+    "embed_model": "qwen3-embedding:0.6b",
 }
 
 README = """# {name}
@@ -46,6 +50,7 @@ README = """# {name}
 - `proyecto.json`: ficha del proyecto.
 - `config/`: configuración ({config_hint}).
 - `pruebas/`: banco de preguntas para medir al modelo (un JSON por línea).
+- `conocimiento/`: documentos (.md, .txt) que el modelo puede consultar con RAG.
 - `data/`: base de datos, modelos y registros. No se sube a git.
 """
 
@@ -111,7 +116,8 @@ class Projects:
         if slug == GENERAL or folder.exists():
             raise CoreError("project_exists", f"Project {slug!r} already exists", status=409)
 
-        for sub in ("config", "pruebas", "data"):
+        subs = ("config", "pruebas", "data") + (("conocimiento",) if kind == "llm" else ())
+        for sub in subs:
             (folder / sub).mkdir(parents=True)
         manifest = {"name": name, "goal": goal.strip(), "kind": kind, "created_at": _now()}
         (folder / MANIFEST).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",

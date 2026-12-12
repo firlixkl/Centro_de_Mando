@@ -10,14 +10,17 @@ import {
 } from '@tabler/icons-react';
 import {
   ApiError, chatStream, projectsApi, shortModel, type BenchQuestion, type BenchStatus, type BenchRun, type ChatEvent, type ChatMessage,
-  type ChatStats, type GpuStatus, type LlmConfig, type LlmModel, type LlmStatus, type Project,
+  type ChatStats, type GpuStatus, type LlmConfig, type LlmModel, type LlmStatus, type Project, type RagFragment,
 } from '../api';
 import { useI18n, type I18nKey } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
 import CompareModels from '../components/CompareModels';
+import KnowledgeTab, { Fragments } from '../components/KnowledgeTab';
 
 type PromptEvent = Extract<ChatEvent, { type: 'prompt' }>;
-interface Turn extends ChatMessage { thinking?: string; stats?: ChatStats; error?: string; waiting?: number }
+interface Turn extends ChatMessage {
+  thinking?: string; stats?: ChatStats; error?: string; waiting?: number; fragments?: RagFragment[];
+}
 
 const gb = (bytes: number) => `${(bytes / 1e9).toFixed(2)} GB`;
 const fmt = (v: number | null | undefined, unit = '', digits = 0) =>
@@ -104,6 +107,7 @@ function ChatTab({ project, status }: { project: Project; status: LlmStatus | nu
       await chatStream(project.slug, history, (ev) => {
         if (ev.type === 'prompt') setPrompt(ev);
         else if (ev.type === 'waiting') update((l) => ({ ...l, waiting: ev.seconds }));
+        else if (ev.type === 'rag') update((l) => ({ ...l, fragments: ev.fragments }));
         else if (ev.type === 'thinking') update((l) => ({ ...l, waiting: undefined, thinking: (l.thinking ?? '') + ev.text }));
         else if (ev.type === 'token') update((l) => ({ ...l, waiting: undefined, content: l.content + ev.text }));
         else if (ev.type === 'stats') update((l) => ({ ...l, stats: ev.stats }));
@@ -130,6 +134,16 @@ function ChatTab({ project, status }: { project: Project; status: LlmStatus | nu
                 <Paper key={i} p="sm" withBorder
                   bg={m.role === 'user' ? 'var(--mantine-color-default-hover)' : undefined}>
                   <Text size="xs" c="dimmed" mb={4}>{t(m.role === 'user' ? 'llm.you' : 'llm.model')}</Text>
+                  {m.fragments && (
+                    <Accordion variant="contained" mb="xs">
+                      <Accordion.Item value="r">
+                        <Accordion.Control>
+                          <Text size="xs">{t('rag.used', { n: m.fragments.length })}</Text>
+                        </Accordion.Control>
+                        <Accordion.Panel><Fragments fragments={m.fragments} /></Accordion.Panel>
+                      </Accordion.Item>
+                    </Accordion>
+                  )}
                   {m.thinking && (
                     <Accordion variant="contained" mb="xs">
                       <Accordion.Item value="t">
@@ -318,7 +332,7 @@ function BenchTab({ project }: { project: Project }) {
                 <Table.Tr key={r.at} onClick={() => setShown(r)} style={{ cursor: 'pointer' }}
                   bg={shown?.at === r.at ? 'var(--mantine-color-default-hover)' : undefined}>
                   <Table.Td>{new Date(r.at).toLocaleString()}</Table.Td>
-                  <Table.Td>{r.config.model}</Table.Td>
+                  <Table.Td>{shortModel(r.config.model)}{r.config.rag_enabled ? ' + RAG' : ''}</Table.Td>
                   <Table.Td>{pct(r.mean_score)}</Table.Td>
                   <Table.Td>{fmt(r.mean_tokens_per_second, '', 1)}</Table.Td>
                 </Table.Tr>
@@ -362,6 +376,9 @@ function BenchTab({ project }: { project: Project }) {
                     <Text size="xs" c={r.matched_command ? 'teal' : 'red'}>
                       {t('llm.bench.command')}: {r.matched_command ? <Code>{r.matched_command}</Code> : t('llm.bench.noCommand')}
                     </Text>
+                  )}
+                  {r.rag && r.rag.length > 0 && (
+                    <Text size="xs" c="dimmed">RAG: {r.rag.map((f) => `${f.doc} (${f.score.toFixed(2)})`).join(' · ')}</Text>
                   )}
                   {r.forbidden && r.forbidden.length > 0 && (
                     <Text size="xs" c="red">{t('llm.bench.forbidden')}</Text>
@@ -497,11 +514,13 @@ export default function InferencePage({ project }: { project: Project }) {
           <Tabs.Tab value="chat">{t('llm.tab.chat')}</Tabs.Tab>
           <Tabs.Tab value="bench">{t('llm.tab.bench')}</Tabs.Tab>
           <Tabs.Tab value="compare">{t('llm.tab.compare')}</Tabs.Tab>
+          <Tabs.Tab value="knowledge">{t('llm.tab.knowledge')}</Tabs.Tab>
           <Tabs.Tab value="config">{t('llm.tab.config')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="chat"><ChatTab project={project} status={status} /></Tabs.Panel>
         <Tabs.Panel value="bench"><BenchTab project={project} /></Tabs.Panel>
         <Tabs.Panel value="compare"><CompareModels project={project} /></Tabs.Panel>
+        <Tabs.Panel value="knowledge"><KnowledgeTab project={project} /></Tabs.Panel>
         <Tabs.Panel value="config"><ConfigTab project={project} onSaved={refresh} /></Tabs.Panel>
       </Tabs>
     </Stack>

@@ -1,0 +1,121 @@
+"""RAG con un Ollama falso: trocear, indexar, buscar y usarlo al responder."""
+
+import json
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import create_app
+from core import CoreError
+from core.llm import LLMConfig, inference, rag
+from fake_ollama import fake_client
+
+DOC_NMAP = """# Reconocimiento con nmap
+
+Para ver las versiones de los servicios se usa nmap con la opción -sV.
+
+Para escanear todos los puertos TCP se usa -p- y conviene subir la velocidad con -T4.
+"""
+DOC_INFORME = """# Informe
+
+Cada hallazgo del informe lleva descripción, evidencia, impacto, severidad CVSS y recomendación.
+"""
+
+
+def test_chunk_text_keeps_headings_and_size():
+    text = "# Título A\n\n" + "\n\n".join(f"Párrafo {i} " + "palabra " * 40 for i in range(10)) + \
+           "\n\n## Título B\n\nFinal corto."
+    chunks = rag.chunk_text(text, size=500, overlap=50)
+    assert all(len(c["text"]) <= 560 for c in chunks)
+    assert chunks[0]["heading"] == "Título A" and chunks[-1]["heading"] == "Título B"
+    assert chunks[-1]["text"] == "Final corto."
+    big = rag.chunk_text("x" * 2000, size=500, overlap=0)
+    assert len(big) == 4
+
+
+def test_safe_names():
+    assert rag.safe_name("../../etc/passwd.md") == "passwd.md"
+    assert rag.safe_name("Guía nmap.MD") == "Guía nmap.md"
+    for bad in ("script.py", "nada", ".md", "a.pdf"):
+        with pytest.raises(CoreError):
+            rag.safe_name(bad)
+
+
+def test_index_search_and_incremental(tmp_path):
+    proj, data = tmp_path / "p", tmp_path / "d"
+    rag.save_doc(proj, "nmap.md", DOC_NMAP.encode())
+    rag.save_doc(proj, "informe.md", DOC_INFORME.encode())
+    st = rag.status(proj, data)
+    assert {d["state"] for d in st["docs"]} == {"new"} and not st["up_to_date"]
+
+    c = fake_client()
+    out = rag.build_index(c, "qwen3-embedding:0.6b", proj, data)
+    assert out["embedded"] == out["chunks"] >= 2
+    st = rag.status(proj, data)
+    assert st["up_to_date"] and st["dimensions"] == 64
+
+    hits = rag.search(c, "qwen3-embedding:0.6b", data, "¿qué opción de nmap muestra las versiones?", k=1)
+    assert hits[0]["doc"] == "nmap.md" and 0 < hits[0]["score"] <= 1
+    hits = rag.search(c, "qwen3-embedding:0.6b", data, "severidad CVSS del informe", k=1)
+    assert hits[0]["doc"] == "informe.md"
+
+    # Solo se recalcula lo que cambia.
+    (proj / "conocimiento" / "informe.md").write_text(DOC_INFORME + "\nAñadido.", encoding="utf-8")
+    assert rag.status(proj, data)["docs"][0]["state"] == "stale"
+    again = rag.build_index(c, "qwen3-embedding:0.6b", proj, data)
+    assert again["embedded"] == 1
+
+    rag.delete_doc(proj, "informe.md")
+    assert rag.status(proj, data)["removed"] == ["informe.md"]
+    with pytest.raises(CoreError) as e:
+        rag.search(c, "otro-modelo", data, "x")
+    assert e.value.code == "rag_model_mismatch"
+
+
+def test_chat_uses_fragments_only_when_enabled(tmp_path):
+    proj, data = tmp_path / "p", tmp_path / "d"
+    rag.save_doc(proj, "nmap.md", DOC_NMAP.encode())
+    c = fake_client()
+    rag.build_index(c, "qwen3-embedding:0.6b", proj, data)
+    retrieve = lambda q: rag.search(c, "qwen3-embedding:0.6b", data, q, 2)  # noqa: E731
+    msg = [{"role": "user", "content": "versiones de servicios con nmap"}]
+
+    off = list(inference.chat(c, LLMConfig(), msg, gpu=lambda: None, retrieve=retrieve))
+    assert not any(e["type"] == "rag" for e in off)
+
+    on = list(inference.chat(c, LLMConfig(rag_enabled=True), msg, gpu=lambda: None, retrieve=retrieve))
+    rag_ev = next(e for e in on if e["type"] == "rag")
+    prompt = next(e for e in on if e["type"] == "prompt")
+    assert rag_ev["fragments"][0]["doc"] == "nmap.md"
+    assert "-sV" in prompt["messages"][0]["content"] and "[1]" in prompt["messages"][0]["content"]
+
+
+def test_rag_api_end_to_end(tmp_path):
+    client = TestClient(create_app(tmp_path / "data", ollama=fake_client()))
+    client.post("/api/projects", json={"name": "Pentest", "kind": "llm"})
+    assert (tmp_path / "proyectos/pentest/conocimiento").is_dir()
+
+    up = client.post("/api/projects/pentest/rag/docs", files={"file": ("nmap.md", DOC_NMAP.encode())})
+    assert up.status_code == 200 and up.json()["name"] == "nmap.md"
+    bad = client.post("/api/projects/pentest/rag/docs", files={"file": ("x.exe", b"MZ")})
+    assert bad.status_code == 400 and bad.json()["code"] == "invalid_doc"
+
+    assert client.post("/api/projects/pentest/rag/index").status_code == 200
+    for _ in range(100):
+        st = client.get("/api/projects/pentest/rag/index/status").json()
+        if st["state"] != "running":
+            break
+        time.sleep(0.02)
+    assert st["state"] == "done", st
+    assert client.get("/api/projects/pentest/rag").json()["up_to_date"]
+
+    hits = client.post("/api/projects/pentest/rag/search", json={"query": "nmap versiones"}).json()
+    assert hits and hits[0]["doc"] == "nmap.md"
+
+    cfg = client.get("/api/projects/pentest/llm/config").json()
+    client.put("/api/projects/pentest/llm/config", json={**cfg, "rag_enabled": True, "rag_min_score": 0.0})
+    res = client.post("/api/projects/pentest/llm/chat", json={"messages": [{"role": "user", "content": "nmap versiones"}]})
+    events = [json.loads(line[6:]) for line in res.text.splitlines() if line.startswith("data: ")]
+    assert any(e["type"] == "rag" and e["fragments"] for e in events)
+    assert client.delete("/api/projects/pentest/rag/docs/nmap.md").json()["ok"]

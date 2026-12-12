@@ -9,8 +9,25 @@ from core.llm import Ollama
 ANSWER = ["Usa ", "nmap ", "-sV ", "para ver versiones."]
 
 
+def fake_embedding(text: str, dims: int = 64) -> list[float]:
+    """Bolsa de palabras con hash: textos con palabras en común quedan cerca."""
+    import re
+    import zlib
+    v = [0.0] * dims
+    text = text.split("Query: ", 1)[-1]  # la instrucción de las preguntas no cuenta
+    for w in re.findall(r"\w+", text.lower()):
+        if len(w) > 2:
+            v[zlib.crc32(w.encode()) % dims] += 1.0
+    return v
+
+
 def handler(request: httpx.Request) -> httpx.Response:
     path = request.url.path
+    if path == "/api/embed":
+        body = json.loads(request.content)
+        if body["model"] != "qwen3-embedding:0.6b":
+            return httpx.Response(404, json={"error": "model not found"})
+        return httpx.Response(200, json={"embeddings": [fake_embedding(t) for t in body["input"]]})
     if path == "/api/version":
         return httpx.Response(200, json={"version": "0.0-test"})
     if path == "/api/tags":

@@ -1,0 +1,234 @@
+"""RAG (Retrieval-Augmented Generation): darle al modelo documentos para consultar.
+
+Cómo funciona, paso a paso:
+1. Los documentos del proyecto (`proyectos/<p>/conocimiento/*.md|.txt`) se
+   trocean en fragmentos de unos cientos de palabras.
+2. Un modelo de embeddings (distinto del que responde) convierte cada fragmento
+   en un vector: una lista de ~1.000 números que resume su significado.
+3. Los vectores se guardan en `data/rag/` (el «almacén vectorial»).
+4. En cada pregunta se calcula su vector y se buscan los fragmentos más
+   cercanos (similitud coseno: 1 = mismo significado, 0 = nada que ver).
+5. Los mejores se pegan en el prompt de sistema y el modelo responde leyéndolos.
+
+Los pesos del modelo no cambian: solo recibe texto extra. El almacén es un
+fichero de numpy; para miles de fragmentos, buscar por fuerza bruta va de sobra.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Callable
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from ..errors import CoreError
+from .ollama import Ollama
+
+DOCS_DIR = "conocimiento"
+EXTENSIONS = (".md", ".txt")
+MAX_DOC_BYTES = 2 * 1024 * 1024
+CHUNK_CHARS = 900
+OVERLAP_CHARS = 150
+BATCH = 32
+# Qwen3-Embedding rinde mejor si la pregunta lleva una instrucción delante
+# (los fragmentos se guardan tal cual).
+QUERY_PREFIX = "Instruct: Given a question, retrieve passages that answer it\nQuery: "
+
+
+# ------------------------------------------------------------------ documentos
+def docs_dir(project_dir: Path) -> Path:
+    return Path(project_dir) / DOCS_DIR
+
+
+def safe_name(name: str) -> str:
+    """Nombre de fichero seguro (sin rutas) y con extensión admitida."""
+    base = Path(name).name.strip()
+    stem, ext = Path(base).stem, Path(base).suffix.lower()
+    stem = re.sub(r"[^\w\-. ]+", "", stem, flags=re.UNICODE).strip(" .")[:80]
+    if not stem or ext not in EXTENSIONS:
+        raise CoreError("invalid_doc", f"Only {', '.join(EXTENSIONS)} files are accepted")
+    return f"{stem}{ext}"
+
+
+def list_docs(project_dir: Path) -> list[Path]:
+    folder = docs_dir(project_dir)
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONS)
+
+
+def save_doc(project_dir: Path, name: str, content: bytes) -> str:
+    fname = safe_name(name)
+    if len(content) > MAX_DOC_BYTES:
+        raise CoreError("invalid_doc", "The document is larger than 2 MB")
+    try:
+        content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise CoreError("invalid_doc", "The document must be UTF-8 text") from exc
+    folder = docs_dir(project_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / fname).write_bytes(content)
+    return fname
+
+
+def delete_doc(project_dir: Path, name: str) -> None:
+    path = docs_dir(project_dir) / safe_name(name)
+    if not path.is_file():
+        raise CoreError("doc_not_found", f"Document {name} not found", status=404)
+    path.unlink()
+
+
+# --------------------------------------------------------------------- trocear
+def chunk_text(text: str, size: int = CHUNK_CHARS, overlap: int = OVERLAP_CHARS) -> list[dict]:
+    """Trocea por párrafos sin pasarse de `size` caracteres. Cada trozo lleva
+    delante el título de su sección (# ...) para no perder el contexto, y se
+    solapa un poco con el anterior para no cortar ideas por la mitad."""
+    chunks: list[dict] = []
+    heading = ""
+    current = ""
+
+    def flush():
+        nonlocal current
+        body = current.strip()
+        if body:
+            chunks.append({"heading": heading, "text": body})
+            current = body[-overlap:] if overlap and len(body) > overlap else ""
+
+    for para in re.split(r"\n\s*\n", text):
+        para = para.strip()
+        if not para:
+            continue
+        m = re.match(r"^(#{1,6})\s+(.+)", para)
+        if m and "\n" not in para:
+            flush()
+            current = ""
+            heading = m.group(2).strip()
+            continue
+        while len(para) > size:            # párrafo enorme: se corta por frases o a lo bruto
+            cut = para.rfind(". ", 0, size)
+            cut = cut + 1 if cut > size // 2 else size
+            if current:
+                flush()
+            current += para[:cut]
+            flush()
+            para = para[cut:].strip()
+        if len(current) + len(para) + 2 > size:
+            flush()
+        current = f"{current}\n\n{para}" if current else para
+    flush()
+    return chunks
+
+
+# ---------------------------------------------------------------------- índice
+def _store(data_dir: Path) -> Path:
+    return Path(data_dir) / "rag"
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_index(data_dir: Path) -> tuple[dict | None, np.ndarray | None]:
+    folder = _store(data_dir)
+    meta_p, vec_p = folder / "index.json", folder / "vectors.npy"
+    if not meta_p.is_file() or not vec_p.is_file():
+        return None, None
+    return json.loads(meta_p.read_text(encoding="utf-8")), np.load(vec_p)
+
+
+def status(project_dir: Path, data_dir: Path) -> dict:
+    meta, vecs = load_index(data_dir)
+    indexed = (meta or {}).get("docs", {})
+    docs = []
+    for p in list_docs(project_dir):
+        info = indexed.get(p.name)
+        docs.append({"name": p.name, "bytes": p.stat().st_size,
+                     "chunks": info["chunks"] if info else 0,
+                     "state": "indexed" if info and info["sha"] == _sha(p) else
+                              ("stale" if info else "new")})
+    removed = [n for n in indexed if not (docs_dir(project_dir) / n).is_file()]
+    return {"docs": docs, "removed": removed,
+            "chunks": len((meta or {}).get("chunks", [])),
+            "dimensions": int(vecs.shape[1]) if vecs is not None and vecs.size else None,
+            "embed_model": (meta or {}).get("embed_model"), "built_at": (meta or {}).get("built_at"),
+            "up_to_date": bool(meta) and not removed and all(d["state"] == "indexed" for d in docs)}
+
+
+def build_index(client: Ollama, embed_model: str, project_dir: Path, data_dir: Path,
+                on_progress: Callable[[int, int, str], None] = lambda d, t, c: None,
+                should_stop: Callable[[], bool] = lambda: False) -> dict:
+    """(Re)construye el índice. Los documentos que no han cambiado reutilizan
+    sus vectores; solo se calcula lo nuevo."""
+    old_meta, old_vecs = load_index(data_dir)
+    reuse = old_meta is not None and old_meta.get("embed_model") == embed_model
+    old_by_doc: dict[str, list[int]] = {}
+    if reuse:
+        for i, c in enumerate(old_meta["chunks"]):
+            old_by_doc.setdefault(c["doc"], []).append(i)
+
+    chunks, vectors, docs_meta, pending = [], [], {}, []
+    for path in list_docs(project_dir):
+        sha = _sha(path)
+        prev = old_meta["docs"].get(path.name) if reuse else None
+        if prev and prev["sha"] == sha:
+            for i in old_by_doc.get(path.name, []):
+                chunks.append(old_meta["chunks"][i])
+                vectors.append(old_vecs[i])
+            docs_meta[path.name] = prev
+            continue
+        pieces = chunk_text(path.read_text(encoding="utf-8", errors="replace"))
+        for n, c in enumerate(pieces):
+            pending.append((len(chunks), c["heading"], c["text"]))
+            chunks.append({"doc": path.name, "n": n, "heading": c["heading"], "text": c["text"]})
+            vectors.append(None)
+        docs_meta[path.name] = {"sha": sha, "chunks": len(pieces)}
+
+    total = len(pending)
+    for start in range(0, total, BATCH):
+        if should_stop():
+            raise CoreError("cancelled", "Indexing cancelled")
+        batch = pending[start:start + BATCH]
+        on_progress(start, total, chunks[batch[0][0]]["doc"])
+        embs = client.embed(embed_model, [f"{h}\n{t}" if h else t for _, h, t in batch])
+        for (idx, _, _), e in zip(batch, embs):
+            vectors[idx] = e
+
+    mat = np.asarray(vectors, dtype=np.float32) if vectors else np.zeros((0, 0), np.float32)
+    if mat.size:
+        mat /= np.linalg.norm(mat, axis=1, keepdims=True) + 1e-12   # normalizar: coseno = producto
+    folder = _store(data_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    np.save(folder / "vectors.npy", mat)
+    meta = {"embed_model": embed_model, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "docs": docs_meta, "chunks": chunks}
+    (folder / "index.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    return {"questions": len(chunks), "chunks": len(chunks), "embedded": total, "docs": len(docs_meta)}
+
+
+def search(client: Ollama, embed_model: str, data_dir: Path, query: str,
+           k: int = 4, min_score: float = 0.0) -> list[dict]:
+    """Los `k` fragmentos más parecidos a la pregunta (con su nota de 0 a 1)."""
+    meta, vecs = load_index(data_dir)
+    if meta is None or vecs is None or not vecs.size:
+        return []
+    if meta.get("embed_model") != embed_model:
+        raise CoreError("rag_model_mismatch",
+                        f"The index was built with {meta.get('embed_model')}; reindex with {embed_model}")
+    q = np.asarray(client.embed(embed_model, [QUERY_PREFIX + query])[0], dtype=np.float32)
+    q /= np.linalg.norm(q) + 1e-12
+    scores = vecs @ q
+    order = np.argsort(-scores)[:k]
+    return [{**meta["chunks"][i], "score": round(float(scores[i]), 4)}
+            for i in order if scores[i] >= min_score]
+
+
+def context_block(fragments: list[dict]) -> str:
+    """Texto que se añade al prompt de sistema con los fragmentos encontrados."""
+    parts = [f"[{i}] ({f['doc']}{' · ' + f['heading'] if f.get('heading') else ''})\n{f['text']}"
+             for i, f in enumerate(fragments, 1)]
+    return ("\n\nDocumentación de referencia del proyecto. Úsala si sirve para responder y "
+            "cita el número del fragmento entre corchetes; si no sirve, ignórala:\n\n" + "\n\n".join(parts))

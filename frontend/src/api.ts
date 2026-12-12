@@ -487,6 +487,21 @@ export interface LlmConfig {
   think: boolean;
   num_predict: number;
   repeat_penalty: number;
+  rag_enabled: boolean;
+  rag_top_k: number;
+  rag_min_score: number;
+  embed_model: string;
+}
+
+export interface RagFragment { doc: string; n: number; heading: string; text: string; score: number }
+export interface RagStatus {
+  docs: { name: string; bytes: number; chunks: number; state: 'indexed' | 'stale' | 'new' }[];
+  removed: string[];
+  chunks: number;
+  dimensions: number | null;
+  embed_model: string | null;
+  built_at: string | null;
+  up_to_date: boolean;
 }
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
@@ -511,6 +526,7 @@ export type ChatEvent =
   | { type: 'token'; text: string }
   | { type: 'stats'; stats: ChatStats }
   | { type: 'waiting'; seconds: number }
+  | { type: 'rag'; fragments: RagFragment[]; ms: number }
   | { type: 'error'; code: string; message: string };
 
 export interface BenchQuestion {
@@ -529,6 +545,7 @@ export interface BenchResult extends BenchQuestion {
   matched_command?: string | null;
   forbidden?: string[];
   done_reason?: string | null;
+  rag?: { doc: string; n: number; score: number }[];
   tokens_per_second: number | null;
   output_tokens: number | null;
   total_ms: number | null;
@@ -655,4 +672,19 @@ export const vizApi = {
   projection: (slug: string, extra: string[]) =>
     request<{ layer: number; explained: number[]; points: VizPoint[] }>(
       `/projects/${slug}/viz/projection`, json('POST', { extra })),
+};
+
+export const ragApi = {
+  status: (slug: string) => request<RagStatus>(`/projects/${slug}/rag`),
+  upload: (slug: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ name: string }>(`/projects/${slug}/rag/docs`, { method: 'POST', body: form });
+  },
+  remove: (slug: string, name: string) =>
+    request(`/projects/${slug}/rag/docs/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  index: (slug: string) => request<BenchStatus>(`/projects/${slug}/rag/index`, { method: 'POST' }),
+  indexStatus: (slug: string) => request<BenchStatus>(`/projects/${slug}/rag/index/status`),
+  search: (slug: string, query: string, k?: number) =>
+    request<RagFragment[]>(`/projects/${slug}/rag/search`, json('POST', { query, k })),
 };

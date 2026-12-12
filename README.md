@@ -576,3 +576,12 @@ python3 run.py setup-viz     # una vez: PyTorch 2.9.1 (CUDA 12.6, válido para e
 
 Al cargar el modelo, los de Ollama salen de la GPU para dejar sitio y se recargan solos al chatear.
 Código: `backend/core/viz/` y `frontend/src/pages/InsidePage.tsx`.
+
+### Conocimiento (RAG)
+
+Cada proyecto de modelo de lenguaje tiene `conocimiento/` con documentos `.md`/`.txt`. En la pestaña
+**Conocimiento (RAG)** se suben, se indexan (trozos de ~900 caracteres convertidos en vectores con
+`qwen3-embedding:0.6b` de Ollama, guardados en `data/rag/`) y se prueba la búsqueda. Con «Usar RAG»
+activo, cada pregunta recibe los fragmentos más parecidos en el prompt de sistema y el chat enseña
+cuáles ha usado; el banco de preguntas también los usa, para medir si mejora.
+Código: `backend/core/llm/rag.py`.

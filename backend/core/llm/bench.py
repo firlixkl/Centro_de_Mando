@@ -119,7 +119,8 @@ def by_category(results: list[dict]) -> dict[str, float]:
 
 def run(client: Ollama, cfg: LLMConfig, project_dir: Path, data_dir: Path,
         on_progress: Callable[[int, int, str], None] = lambda done, total, q: None,
-        should_stop: Callable[[], bool] = lambda: False) -> dict:
+        should_stop: Callable[[], bool] = lambda: False,
+        retrieve: Callable[[str], list[dict]] | None = None) -> dict:
     questions = load_questions(project_dir)
     if not questions:
         raise CoreError("invalid_bench", "pruebas/preguntas.jsonl has no questions")
@@ -128,13 +129,13 @@ def run(client: Ollama, cfg: LLMConfig, project_dir: Path, data_dir: Path,
         if should_stop():
             raise CoreError("cancelled", "Bench cancelled")
         on_progress(i, len(questions), q["question"])
-        out = complete(client, cfg, q["question"], should_stop)
+        out = complete(client, cfg, q["question"], should_stop, retrieve)
         g = grade(out["answer"], q)
         results.append({**q, "answer": out["answer"], **g,
                         "tokens_per_second": out["stats"].get("tokens_per_second"),
                         "output_tokens": out["stats"].get("output_tokens"),
                         "total_ms": out["stats"].get("total_ms"),
-                        "done_reason": out["stats"].get("done_reason")})
+                        "done_reason": out["stats"].get("done_reason"), "rag": out["rag"]})
     scored = [r["score"] for r in results if r["score"] is not None]
     speeds = [r["tokens_per_second"] for r in results if r["tokens_per_second"]]
     summary = {
