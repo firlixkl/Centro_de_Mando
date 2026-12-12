@@ -591,6 +591,8 @@ const es = {
   'errors.viz_not_loaded': 'Primero carga un modelo arriba.',
   'errors.viz_busy': 'Ya se está cargando un modelo.',
   'errors.viz_no_analysis': 'Primero analiza una pregunta.',
+  'errors.viz_prompt_too_long': 'La pregunta (con el prompt de sistema) es demasiado larga para analizarla: la atención crece con el cuadrado de los tokens y no cabría en memoria.',
+  'errors.viz_unsupported_arch': 'Ese modelo tiene una arquitectura que el análisis aún no sabe leer. Usa uno tipo Llama, Qwen, Gemma o Mistral.',
 };
 
 type Key = keyof typeof es;
@@ -1183,6 +1185,8 @@ const en: Record<Key, string> = {
   'errors.viz_not_loaded': 'Load a model above first.',
   'errors.viz_busy': 'A model is already loading.',
   'errors.viz_no_analysis': 'Analyze a question first.',
+  'errors.viz_prompt_too_long': 'The question (with the system prompt) is too long to analyze: attention grows with the square of the tokens and would not fit in memory.',
+  'errors.viz_unsupported_arch': 'That model’s architecture is not supported yet. Use a Llama, Qwen, Gemma or Mistral-style model.',
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { es, en };

@@ -57,7 +57,11 @@ export default function Heatmap({ values, rowLabel, colLabel, describe, highligh
       ctx.fillStyle = '#2bb673';
       for (let c = 0; c < cols; c++) if (highlightCols(c)) ctx.fillRect(left + c * cell, top + rows * cell + 3, cell - 1, 3);
     }
-  }, [values, rows, cols, cell, logScale, rowLabel, highlightCols]);
+    // Solo se redibuja si cambian los datos: rowLabel/highlightCols son funciones
+    // nuevas en cada render y, si estuvieran aquí, cada movimiento del ratón
+    // (que cambia el texto de abajo) repintaría decenas de miles de celdas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values, rows, cols, cell, logScale]);
 
   const onMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

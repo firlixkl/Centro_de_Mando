@@ -78,3 +78,49 @@ def test_api_status_analyze_and_projection(tmp_path, engine):
 
     p = client.post("/api/projects/pentest/viz/projection", json={"extra": ["tres"]}).json()
     assert len(p["points"]) == 3 and {pt["category"] for pt in p["points"]} == {"a", "b", "tus preguntas"}
+
+
+def test_prompt_too_long_is_refused(engine):
+    from core import CoreError
+    from core.viz import engine as eng
+    with pytest.raises(CoreError) as e:
+        engine.analyze("x" * (eng.MAX_PROMPT_TOKENS + 10))
+    assert e.value.code == "viz_prompt_too_long"
+
+
+def test_unsupported_architecture_is_refused():
+    from core import CoreError
+    from core.viz.engine import VizEngine
+    gpt2 = transformers.GPT2LMHeadModel(transformers.GPT2Config(n_layer=1, n_embd=16, n_head=2, vocab_size=32))
+    with pytest.raises(CoreError) as e:
+        VizEngine().use(gpt2, CharTokenizer())
+    assert e.value.code == "viz_unsupported_arch"
+
+
+def test_load_refuses_pickle_and_remote_code(monkeypatch):
+    """Al cargar de internet: solo safetensors y nunca código del repositorio."""
+    import threading
+    from core.viz.engine import VizEngine
+    seen, done = {}, threading.Event()
+
+    class Fake:
+        @staticmethod
+        def from_pretrained(model_id, **kw):
+            seen[model_id] = kw
+            if "dtype" in kw:
+                done.set()
+                raise RuntimeError("stop")
+            return CharTokenizer()
+
+    from core.viz import engine as eng
+    monkeypatch.setattr(eng, "_loaders", lambda: (Fake, Fake))
+    e = VizEngine()
+    e.load("someone/model")
+    assert done.wait(5), (e.state, e.error, seen)
+    kw = seen["someone/model"]
+    assert kw["use_safetensors"] is True and kw["trust_remote_code"] is False
+    for _ in range(50):
+        if e.state == "error":
+            break
+        threading.Event().wait(0.02)
+    assert e.state == "error" and "stop" in e.error

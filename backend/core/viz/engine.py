@@ -22,12 +22,31 @@ from typing import Any
 from ..errors import CoreError
 
 MAX_TOKENS_SHOWN = 160      # tokens que se dibujan (los últimos)
+MAX_PROMPT_TOKENS = 1024    # la atención crece con el cuadrado de los tokens: con más, no cabe en memoria
 MAX_NEW_TOKENS = 64
 TOP_NEURONS = 24
 
 
 def _round(x, nd=4):
     return [round(float(v), nd) for v in x]
+
+
+def _loaders():
+    """Clases de transformers que cargan tokenizador y modelo (las pruebas las sustituyen)."""
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    return AutoTokenizer, AutoModelForCausalLM
+
+
+def check_architecture(model) -> None:
+    """El análisis sabe leer modelos tipo Llama/Qwen/Gemma/Mistral
+    (model.model.layers[i].mlp.down_proj, model.model.norm, lm_head)."""
+    try:
+        layers = model.model.layers
+        _ = layers[0].mlp.down_proj, model.model.norm, model.lm_head
+    except (AttributeError, IndexError, TypeError) as exc:
+        raise CoreError("viz_unsupported_arch",
+                        f"Unsupported architecture {type(model).__name__}: "
+                        "use a Llama/Qwen/Gemma/Mistral-style model") from exc
 
 
 class VizEngine:
@@ -57,6 +76,7 @@ class VizEngine:
 
     def use(self, model, tokenizer, model_id: str = "custom") -> None:
         """Usar un modelo ya construido (las pruebas usan uno diminuto)."""
+        check_architecture(model)
         model.eval()
         self._model, self._tok, self.model_id = model, tokenizer, model_id
         self.device = str(next(model.parameters()).device)
@@ -74,17 +94,24 @@ class VizEngine:
 
         def work():
             t0 = time.perf_counter()
-            self._release()
+            with self._lock:   # que no se suelte el modelo en mitad de un análisis
+                self._release()
             free_vram()
             try:
                 import torch
-                from transformers import AutoModelForCausalLM, AutoTokenizer
-                tok = AutoTokenizer.from_pretrained(model_id)
+                AutoTokenizer, AutoModelForCausalLM = _loaders()
+                # Seguridad al cargar pesos de internet:
+                # - trust_remote_code=False: nunca se ejecuta código Python del repositorio.
+                # - use_safetensors=True: solo .safetensors (datos puros); se rechazan los
+                #   .bin/.pt, que son pickle y podrían ejecutar código al abrirlos.
+                tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=False)
                 cuda = torch.cuda.is_available()
                 model = AutoModelForCausalLM.from_pretrained(
                     model_id, dtype=torch.bfloat16 if cuda else torch.float32,
-                    device_map="cuda" if cuda else None,
+                    device_map="cuda" if cuda else None, trust_remote_code=False,
+                    use_safetensors=True,
                     attn_implementation="eager")  # «eager» para poder leer la atención
+                check_architecture(model)
                 with self._lock:
                     self._model = self._tok = None
                     if cuda:
@@ -92,8 +119,11 @@ class VizEngine:
                     self.use(model, tok, model_id)
                     self.load_seconds = round(time.perf_counter() - t0, 1)
             except Exception as exc:  # noqa: BLE001 - que llegue a la interfaz
-                self.state, self.error = "error", f"{type(exc).__name__}: {exc}"
-                self._release()  # que un intento fallido no deje memoria ocupada
+                msg = exc.message if isinstance(exc, CoreError) else f"{type(exc).__name__}: {exc}"
+                model = None  # noqa: F841 - soltar la referencia local antes de liberar
+                with self._lock:
+                    self.state, self.error = "error", msg
+                    self._release()  # que un intento fallido no deje memoria ocupada
 
         threading.Thread(target=work, name="viz-load", daemon=True).start()
         return self.status()
@@ -132,8 +162,13 @@ class VizEngine:
                                            enable_thinking=False)
         except Exception:  # noqa: BLE001 - tokenizador sin plantilla de chat
             text = prompt
-        ids = tok(text, return_tensors="pt")["input_ids"].to(next(model.parameters()).device)
-        return ids if isinstance(ids, torch.Tensor) else torch.tensor(ids)
+        ids = tok(text, return_tensors="pt")["input_ids"]
+        ids = ids if isinstance(ids, torch.Tensor) else torch.tensor(ids)
+        if ids.shape[-1] > MAX_PROMPT_TOKENS:
+            raise CoreError("viz_prompt_too_long",
+                            f"The prompt has {ids.shape[-1]} tokens; the limit is {MAX_PROMPT_TOKENS}",
+                            tokens=int(ids.shape[-1]), limit=MAX_PROMPT_TOKENS)
+        return ids.to(next(model.parameters()).device)
 
     def _piece(self, token_id: int) -> str:
         return self._tok.decode([int(token_id)])
@@ -240,6 +275,8 @@ class VizEngine:
 
             # 4) Atención: se guarda para pedir capa a capa; resumen por capa (entropía media).
             self._last = {"att": att, "start": start}
+            mid = len(att) // 2
+            default_att = self._attention(mid, None)
             entropy = []
             for a in att:
                 ent = -(a.clamp_min(1e-9).log() * a).sum(-1).mean(-1)  # [H]
@@ -252,12 +289,16 @@ class VizEngine:
             "layers": len(att), "heads": att[0].shape[0],
             "layer_change": change, "mlp_activity": mlp_activity, "top_neurons": neurons,
             "logit_lens": lens, "head_entropy": entropy,
-            "attention": self.attention(len(att) // 2, None)["matrix"],
-            "attention_layer": len(att) // 2,
+            "attention": default_att["matrix"],
+            "attention_layer": mid,
         }
 
     def attention(self, layer: int, head: int | None) -> dict:
         """Matriz de atención de una capa (media de cabezas o una cabeza)."""
+        with self._lock:
+            return self._attention(layer, head)
+
+    def _attention(self, layer: int, head: int | None) -> dict:
         if not self._last:
             raise CoreError("viz_no_analysis", "Analyze a prompt first", status=409)
         att, start = self._last["att"], self._last["start"]
