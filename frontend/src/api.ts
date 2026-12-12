@@ -491,9 +491,10 @@ export interface LlmConfig {
   rag_top_k: number;
   rag_min_score: number;
   embed_model: string;
+  rag_hybrid: boolean;
 }
 
-export interface RagFragment { doc: string; n: number; heading: string; text: string; score: number }
+export interface RagFragment { doc: string; n: number; heading: string; text: string; score: number; keyword?: number }
 export interface RagStatus {
   docs: { name: string; bytes: number; chunks: number; state: 'indexed' | 'stale' | 'new' }[];
   removed: string[];
@@ -559,6 +560,7 @@ export interface BenchRun {
   results: BenchResult[];
   by_category?: Record<string, number>;
   file?: string;
+  set?: string;
 }
 
 export interface Health { ok: boolean; app?: string; version?: string }
@@ -582,8 +584,10 @@ export const projectsApi = {
   config: (slug: string) => request<LlmConfig>(`/projects/${slug}/llm/config`),
   saveConfig: (slug: string, cfg: LlmConfig) =>
     request<LlmConfig>(`/projects/${slug}/llm/config`, json('PUT', cfg)),
-  bench: (slug: string) => request<{ questions: BenchQuestion[]; runs: BenchRun[] }>(`/projects/${slug}/llm/bench`),
-  runBench: (slug: string) => request<BenchStatus>(`/projects/${slug}/llm/bench`, { method: 'POST' }),
+  bench: (slug: string, set = 'preguntas') => request<{ set: string; sets: string[]; questions: BenchQuestion[]; runs: BenchRun[] }>(
+    `/projects/${slug}/llm/bench?set=${encodeURIComponent(set)}`),
+  runBench: (slug: string, set = 'preguntas') =>
+    request<BenchStatus>(`/projects/${slug}/llm/bench?set=${encodeURIComponent(set)}`, { method: 'POST' }),
   benchStatus: (slug: string) => request<BenchStatus>(`/projects/${slug}/llm/bench/status`),
   cancelBench: (slug: string) => request<BenchStatus>(`/projects/${slug}/llm/bench/cancel`, { method: 'POST' }),
 };

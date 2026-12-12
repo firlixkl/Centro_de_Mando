@@ -252,8 +252,11 @@ function BenchTab({ project }: { project: Project }) {
   const [shown, setShown] = useState<BenchRun | null>(null);
   const running = status.state === 'running';
 
-  const load = () => projectsApi.bench(project.slug).then((b) => {
+  const [benchSet, setBenchSet] = useState('preguntas');
+  const [sets, setSets] = useState<string[]>(['preguntas']);
+  const load = (name = benchSet) => projectsApi.bench(project.slug, name).then((b) => {
     setQuestions(b.questions);
+    setSets(b.sets.length ? b.sets : ['preguntas']);
     setRuns(b.runs);
     setShown((s) => s ?? b.runs[0] ?? null);
   }).catch((e) => notifyError(t('common.error'), errorText(e)));
@@ -281,7 +284,7 @@ function BenchTab({ project }: { project: Project }) {
 
   const run = async () => {
     try {
-      setStatus(await projectsApi.runBench(project.slug));
+      setStatus(await projectsApi.runBench(project.slug, benchSet));
     } catch (e) {
       notifyError(t('common.error'), errorText(e));
     }
@@ -303,7 +306,10 @@ function BenchTab({ project }: { project: Project }) {
             {t('llm.bench.run', { n: questions.length })}
           </Button>
         )}
-        <Text size="sm" c="dimmed"><Code>proyectos/{project.slug}/pruebas/preguntas.jsonl</Code></Text>
+        <Select size="sm" w={200} value={benchSet} disabled={running} aria-label={t('llm.bench.set')}
+          data={sets.map((n) => ({ value: n, label: n }))}
+          onChange={(v) => { if (v) { setBenchSet(v); load(v); } }} />
+        <Text size="sm" c="dimmed"><Code>proyectos/{project.slug}/pruebas/{benchSet}.jsonl</Code></Text>
       </Group>
 
       {running && (
@@ -332,7 +338,7 @@ function BenchTab({ project }: { project: Project }) {
                 <Table.Tr key={r.at} onClick={() => setShown(r)} style={{ cursor: 'pointer' }}
                   bg={shown?.at === r.at ? 'var(--mantine-color-default-hover)' : undefined}>
                   <Table.Td>{new Date(r.at).toLocaleString()}</Table.Td>
-                  <Table.Td>{shortModel(r.config.model)}{r.config.rag_enabled ? ' + RAG' : ''}</Table.Td>
+                  <Table.Td>{shortModel(r.config.model)}{r.config.rag_enabled ? ' + RAG' : ''} · {r.set ?? 'preguntas'}</Table.Td>
                   <Table.Td>{pct(r.mean_score)}</Table.Td>
                   <Table.Td>{fmt(r.mean_tokens_per_second, '', 1)}</Table.Td>
                 </Table.Tr>

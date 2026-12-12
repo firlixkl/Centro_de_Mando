@@ -34,6 +34,7 @@ MAX_DOC_BYTES = 2 * 1024 * 1024
 CHUNK_CHARS = 900
 OVERLAP_CHARS = 150
 BATCH = 32
+CHUNKER_VERSION = 2   # súbelo si cambia la forma de trocear: obliga a reindexar todo
 # Qwen3-Embedding rinde mejor si la pregunta lleva una instrucción delante
 # (los fragmentos se guardan tal cual).
 QUERY_PREFIX = "Instruct: Given a question, retrieve passages that answer it\nQuery: "
@@ -83,13 +84,20 @@ def delete_doc(project_dir: Path, name: str) -> None:
 
 
 # --------------------------------------------------------------------- trocear
+IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)(\{[^}]*\})?")   # imágenes markdown: no aportan al texto
+LINK_RE = re.compile(r"\[([^\]]+)\]\((?:https?://|/)[^)]*\)")      # [texto](url) -> texto: las URL meten ruido
+
+
 def chunk_text(text: str, size: int = CHUNK_CHARS, overlap: int = OVERLAP_CHARS) -> list[dict]:
     """Trocea por párrafos sin pasarse de `size` caracteres. Cada trozo lleva
-    delante el título de su sección (# ...) para no perder el contexto, y se
-    solapa un poco con el anterior para no cortar ideas por la mitad."""
+    la ruta de títulos de su sección («A05 – Configuración › Lista de CWEs»)
+    para no perder el contexto, y se solapa un poco con el anterior para no
+    cortar ideas por la mitad."""
     chunks: list[dict] = []
     heading = ""
+    path: list[tuple[int, str]] = []     # (nivel, título) de los # abiertos
     current = ""
+    text = LINK_RE.sub(r"\1", IMAGE_RE.sub("", text))
 
     def flush():
         nonlocal current
@@ -106,7 +114,9 @@ def chunk_text(text: str, size: int = CHUNK_CHARS, overlap: int = OVERLAP_CHARS)
         if m and "\n" not in para:
             flush()
             current = ""
-            heading = m.group(2).strip()
+            level = len(m.group(1))
+            path = [(lv, t) for lv, t in path if lv < level] + [(level, m.group(2).strip())]
+            heading = " › ".join(t for _, t in path)
             continue
         while len(para) > size:            # párrafo enorme: se corta por frases o a lo bruto
             cut = para.rfind(". ", 0, size)
@@ -142,7 +152,8 @@ def load_index(data_dir: Path) -> tuple[dict | None, np.ndarray | None]:
 
 def status(project_dir: Path, data_dir: Path) -> dict:
     meta, vecs = load_index(data_dir)
-    indexed = (meta or {}).get("docs", {})
+    current = bool(meta) and meta.get("chunker") == CHUNKER_VERSION
+    indexed = (meta or {}).get("docs", {}) if current else {}
     docs = []
     for p in list_docs(project_dir):
         info = indexed.get(p.name)
@@ -155,7 +166,7 @@ def status(project_dir: Path, data_dir: Path) -> dict:
             "chunks": len((meta or {}).get("chunks", [])),
             "dimensions": int(vecs.shape[1]) if vecs is not None and vecs.size else None,
             "embed_model": (meta or {}).get("embed_model"), "built_at": (meta or {}).get("built_at"),
-            "up_to_date": bool(meta) and not removed and all(d["state"] == "indexed" for d in docs)}
+            "up_to_date": current and not removed and all(d["state"] == "indexed" for d in docs)}
 
 
 def build_index(client: Ollama, embed_model: str, project_dir: Path, data_dir: Path,
@@ -164,7 +175,8 @@ def build_index(client: Ollama, embed_model: str, project_dir: Path, data_dir: P
     """(Re)construye el índice. Los documentos que no han cambiado reutilizan
     sus vectores; solo se calcula lo nuevo."""
     old_meta, old_vecs = load_index(data_dir)
-    reuse = old_meta is not None and old_meta.get("embed_model") == embed_model
+    reuse = (old_meta is not None and old_meta.get("embed_model") == embed_model
+             and old_meta.get("chunker") == CHUNKER_VERSION)
     old_by_doc: dict[str, list[int]] = {}
     if reuse:
         for i, c in enumerate(old_meta["chunks"]):
@@ -203,15 +215,57 @@ def build_index(client: Ollama, embed_model: str, project_dir: Path, data_dir: P
     folder = _store(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
     np.save(folder / "vectors.npy", mat)
-    meta = {"embed_model": embed_model, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    meta = {"embed_model": embed_model, "chunker": CHUNKER_VERSION, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "docs": docs_meta, "chunks": chunks}
     (folder / "index.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     return {"questions": len(chunks), "chunks": len(chunks), "embedded": total, "docs": len(docs_meta)}
 
 
+WORD_RE = re.compile(r"[a-z0-9][a-z0-9\-]*[a-z0-9]|[a-z0-9]")
+
+
+def _words(text: str) -> list[str]:
+    import unicodedata
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return [w for w in WORD_RE.findall(plain) if len(w) > 2 or w.isdigit()]
+
+
+def bm25(query: str, texts: list[str], k1: float = 1.5, b: float = 0.75) -> np.ndarray:
+    """Búsqueda clásica por palabras (la de los buscadores de toda la vida).
+
+    Puntúa más los fragmentos que contienen las palabras exactas de la pregunta,
+    sobre todo si son raras en el resto («CWE-611», «relleno»). Complementa a
+    los embeddings, que entienden el sentido pero a veces pierden términos exactos."""
+    docs = [_words(t) for t in texts]
+    n = len(docs)
+    if not n:
+        return np.zeros(0)
+    avg = sum(map(len, docs)) / n or 1.0
+    df: dict[str, int] = {}
+    for d in docs:
+        for w in set(d):
+            df[w] = df.get(w, 0) + 1
+    scores = np.zeros(n)
+    for w in set(_words(query)):
+        if w not in df:
+            continue
+        idf = np.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5))
+        for i, d in enumerate(docs):
+            tf = d.count(w)
+            if tf:
+                scores[i] += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(d) / avg))
+    return scores
+
+
 def search(client: Ollama, embed_model: str, data_dir: Path, query: str,
-           k: int = 4, min_score: float = 0.0) -> list[dict]:
-    """Los `k` fragmentos más parecidos a la pregunta (con su nota de 0 a 1)."""
+           k: int = 4, min_score: float = 0.0, hybrid: bool = True) -> list[dict]:
+    """Los `k` fragmentos más útiles para la pregunta.
+
+    - `score`: parecido de significado (coseno de los embeddings, de 0 a 1).
+    - `keyword`: puntuación por palabras exactas (BM25), si la búsqueda es híbrida.
+    Con búsqueda híbrida se mezclan los dos rankings (Reciprocal Rank Fusion:
+    cada lista aporta 1/(60 + puesto)) y un fragmento entra si su significado
+    supera `min_score` o si es de los 3 mejores por palabras exactas."""
     meta, vecs = load_index(data_dir)
     if meta is None or vecs is None or not vecs.size:
         return []
@@ -221,9 +275,25 @@ def search(client: Ollama, embed_model: str, data_dir: Path, query: str,
     q = np.asarray(client.embed(embed_model, [QUERY_PREFIX + query])[0], dtype=np.float32)
     q /= np.linalg.norm(q) + 1e-12
     scores = vecs @ q
-    order = np.argsort(-scores)[:k]
-    return [{**meta["chunks"][i], "score": round(float(scores[i]), 4)}
-            for i in order if scores[i] >= min_score]
+    if not hybrid:
+        order = np.argsort(-scores)[:k]
+        return [{**meta["chunks"][i], "score": round(float(scores[i]), 4)}
+                for i in order if scores[i] >= min_score]
+    texts = [f"{c.get('heading', '')}\n{c['text']}" for c in meta["chunks"]]
+    kw = bm25(query, texts)
+    sem_rank = {int(i): r for r, i in enumerate(np.argsort(-scores))}
+    kw_order = [int(i) for i in np.argsort(-kw) if kw[i] > 0]
+    kw_rank = {i: r for r, i in enumerate(kw_order)}
+    fused = {i: 1 / (60 + sem_rank[i]) + (1 / (60 + kw_rank[i]) if i in kw_rank else 0)
+             for i in range(len(scores))}
+    out = []
+    for i in sorted(fused, key=fused.get, reverse=True):
+        if scores[i] >= min_score or kw_rank.get(i, 99) < 3:
+            out.append({**meta["chunks"][i], "score": round(float(scores[i]), 4),
+                        "keyword": round(float(kw[i]), 2)})
+        if len(out) >= k:
+            break
+    return out
 
 
 def context_block(fragments: list[dict]) -> str:

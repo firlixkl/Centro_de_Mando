@@ -627,6 +627,10 @@ const es = {
   'errors.invalid_doc': 'Ese documento no se puede usar.',
   'errors.doc_not_found': 'El documento no existe.',
   'errors.rag_model_mismatch': 'El índice se hizo con otro modelo de embeddings: vuelve a indexar.',
+  'llm.bench.set': 'Banco',
+  'rag.hybrid': 'Búsqueda híbrida (significado + palabras exactas)',
+  'rag.hybridHelp': 'Los embeddings entienden el sentido pero a veces se les escapan términos exactos como «CWE-611». Con esto se combina con una búsqueda clásica por palabras (BM25) y se mezclan los dos rankings.',
+  'rag.keywordHelp': 'Puntuación por palabras exactas (BM25): cuanto más alta, más palabras raras de la pregunta aparecen en el fragmento.',
 };
 
 type Key = keyof typeof es;
@@ -1255,6 +1259,10 @@ const en: Record<Key, string> = {
   'errors.invalid_doc': 'That document cannot be used.',
   'errors.doc_not_found': 'The document does not exist.',
   'errors.rag_model_mismatch': 'The index was built with another embedding model: reindex.',
+  'llm.bench.set': 'Bench',
+  'rag.hybrid': 'Hybrid search (meaning + exact words)',
+  'rag.hybridHelp': 'Embeddings capture meaning but can miss exact terms like “CWE-611”. This combines them with classic keyword search (BM25) and merges both rankings.',
+  'rag.keywordHelp': 'Exact-word score (BM25): higher means more of the question’s rare words appear in the chunk.',
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { es, en };

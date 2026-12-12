@@ -24,6 +24,9 @@ export function Fragments({ fragments }: { fragments: RagFragment[] }) {
             <Text size="xs" fw={500} lineClamp={1}>{f.doc}{f.heading ? ` · ${f.heading}` : ''}</Text>
             <Progress value={f.score * 100} w={60} size="sm" ml="auto" />
             <Text size="xs" c="dimmed">{f.score.toFixed(2)}</Text>
+            {f.keyword != null && f.keyword > 0 && (
+              <Tooltip label={t('rag.keywordHelp')}><Badge size="xs" variant="light" color="grape">BM25 {f.keyword.toFixed(1)}</Badge></Tooltip>
+            )}
           </Group>
           <Text size="xs" c="dimmed" lineClamp={4} style={{ whiteSpace: 'pre-wrap' }}>{f.text}</Text>
         </Paper>
@@ -94,6 +97,8 @@ export default function KnowledgeTab({ project }: { project: Project }) {
                 onChangeEnd={(v) => saveCfg({ rag_min_score: v })} />
             </div>
           </SimpleGrid>
+          <Switch mt="md" label={t('rag.hybrid')} description={t('rag.hybridHelp')} checked={cfg.rag_hybrid}
+            onChange={(e) => saveCfg({ rag_hybrid: e.currentTarget.checked })} />
           <TextInput mt="sm" label={t('rag.embedModel')} description={t('rag.embedModelHelp')} value={cfg.embed_model}
             onChange={(e) => setCfg({ ...cfg, embed_model: e.currentTarget.value })}
             onBlur={() => saveCfg({})} />

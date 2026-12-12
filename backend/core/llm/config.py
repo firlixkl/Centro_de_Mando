@@ -39,6 +39,7 @@ class LLMConfig:
     rag_top_k: int = DEFAULT_LLM_CONFIG["rag_top_k"]
     rag_min_score: float = DEFAULT_LLM_CONFIG["rag_min_score"]
     embed_model: str = DEFAULT_LLM_CONFIG["embed_model"]
+    rag_hybrid: bool = DEFAULT_LLM_CONFIG["rag_hybrid"]
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "LLMConfig":
@@ -74,6 +75,7 @@ class LLMConfig:
         if not str(self.embed_model).strip():
             raise CoreError("invalid_param", "The embedding model is empty", param="embed_model")
         self.rag_enabled = bool(self.rag_enabled)
+        self.rag_hybrid = bool(self.rag_hybrid)
         self.think = bool(self.think)
 
     def options(self) -> dict[str, Any]:

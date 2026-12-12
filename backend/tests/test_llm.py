@@ -242,3 +242,17 @@ def test_chat_with_model_override(client):
         "messages": [{"role": "user", "content": "hola"}], "model": "no-existe"}))
     assert events[0]["model"] == "no-existe" and events[-1]["code"] == "ollama_model_missing"
     assert client.get("/api/projects/pentest/llm/config").json()["model"] == "qwen3:1.7b"
+
+
+def test_several_bench_sets(client, tmp_path):
+    folder = tmp_path / "proyectos/pentest/pruebas"
+    (folder / "owasp.jsonl").write_text('{"id": "x", "question": "nmap", "expect": ["nmap"]}\n', encoding="utf-8")
+    assert bench.list_sets(tmp_path / "proyectos/pentest") == ["preguntas", "owasp"]
+    got = client.get("/api/projects/pentest/llm/bench?set=owasp").json()
+    assert got["sets"] == ["preguntas", "owasp"] and got["questions"][0]["id"] == "x"
+    client.post("/api/projects/pentest/llm/bench?set=owasp")
+    st = wait_bench(client)
+    assert st["state"] == "done" and st["result"]["set"] == "owasp"
+    assert client.get("/api/projects/pentest/llm/bench").json()["runs"][0]["set"] == "owasp"
+    assert client.get("/api/projects/pentest/llm/bench?set=../x").json()["code"] == "invalid_bench"
+    assert client.get("/api/projects/pentest/llm/bench?set=nope").status_code == 404

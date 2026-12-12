@@ -42,9 +42,25 @@ def _plain(text: str) -> str:
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
 
 
-def load_questions(project_dir: Path) -> list[dict]:
-    path = Path(project_dir) / "pruebas" / "preguntas.jsonl"
+DEFAULT_SET = "preguntas"
+
+
+def list_sets(project_dir: Path) -> list[str]:
+    """Bancos disponibles: cada `pruebas/<nombre>.jsonl` es uno."""
+    folder = Path(project_dir) / "pruebas"
+    if not folder.is_dir():
+        return []
+    names = sorted(p.stem for p in folder.glob("*.jsonl"))
+    return sorted(names, key=lambda n: n != DEFAULT_SET)   # el principal, primero
+
+
+def load_questions(project_dir: Path, name: str = DEFAULT_SET) -> list[dict]:
+    if not re.fullmatch(r"[\w\-]+", name or ""):
+        raise CoreError("invalid_bench", f"Invalid bench name: {name!r}")
+    path = Path(project_dir) / "pruebas" / f"{name}.jsonl"
     if not path.is_file():
+        if name != DEFAULT_SET:
+            raise CoreError("invalid_bench", f"There is no bench called {name}", status=404)
         return []
     questions = []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -120,10 +136,10 @@ def by_category(results: list[dict]) -> dict[str, float]:
 def run(client: Ollama, cfg: LLMConfig, project_dir: Path, data_dir: Path,
         on_progress: Callable[[int, int, str], None] = lambda done, total, q: None,
         should_stop: Callable[[], bool] = lambda: False,
-        retrieve: Callable[[str], list[dict]] | None = None) -> dict:
-    questions = load_questions(project_dir)
+        retrieve: Callable[[str], list[dict]] | None = None, set_name: str = DEFAULT_SET) -> dict:
+    questions = load_questions(project_dir, set_name)
     if not questions:
-        raise CoreError("invalid_bench", "pruebas/preguntas.jsonl has no questions")
+        raise CoreError("invalid_bench", f"pruebas/{set_name}.jsonl has no questions")
     results = []
     for i, q in enumerate(questions):
         if should_stop():
@@ -141,6 +157,7 @@ def run(client: Ollama, cfg: LLMConfig, project_dir: Path, data_dir: Path,
     summary = {
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "config": cfg.to_dict(),
+        "set": set_name,
         "questions": len(results),
         "mean_score": round(sum(scored) / len(scored), 3) if scored else None,
         "by_category": by_category(results),
@@ -155,7 +172,7 @@ def run(client: Ollama, cfg: LLMConfig, project_dir: Path, data_dir: Path,
     return summary
 
 
-def past_runs(data_dir: Path, limit: int = 20) -> list[dict]:
+def past_runs(data_dir: Path, limit: int = 60) -> list[dict]:
     """Pasadas anteriores, de la más reciente a la más antigua (sin las respuestas)."""
     folder = Path(data_dir) / "banco"
     if not folder.is_dir():
@@ -166,7 +183,7 @@ def past_runs(data_dir: Path, limit: int = 20) -> list[dict]:
         runs.append({k: d[k] for k in ("at", "config", "questions", "mean_score",
                                        "mean_tokens_per_second")}
                     | {"results": d["results"], "by_category": d.get("by_category") or by_category(d["results"]),
-                       "file": f.name})
+                       "file": f.name, "set": d.get("set", DEFAULT_SET)})
     return runs
 
 

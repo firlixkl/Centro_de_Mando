@@ -28,7 +28,7 @@ def test_chunk_text_keeps_headings_and_size():
            "\n\n## Título B\n\nFinal corto."
     chunks = rag.chunk_text(text, size=500, overlap=50)
     assert all(len(c["text"]) <= 560 for c in chunks)
-    assert chunks[0]["heading"] == "Título A" and chunks[-1]["heading"] == "Título B"
+    assert chunks[0]["heading"] == "Título A" and chunks[-1]["heading"] == "Título A › Título B"
     assert chunks[-1]["text"] == "Final corto."
     big = rag.chunk_text("x" * 2000, size=500, overlap=0)
     assert len(big) == 4
@@ -119,3 +119,45 @@ def test_rag_api_end_to_end(tmp_path):
     events = [json.loads(line[6:]) for line in res.text.splitlines() if line.startswith("data: ")]
     assert any(e["type"] == "rag" and e["fragments"] for e in events)
     assert client.delete("/api/projects/pentest/rag/docs/nmap.md").json()["ok"]
+
+
+def test_markdown_images_are_dropped():
+    chunks = rag.chunk_text('# A03:2021 – Inyección ![icon](assets/x.png){: style="h"}\n\nTexto ![i](a.png) final.')
+    assert chunks[0]["heading"] == "A03:2021 – Inyección" and "png" not in chunks[0]["text"]
+
+
+def test_links_keep_only_their_text_and_heading_path():
+    md = "# A05:2021 – Configuración\n\n## Lista de CWEs\n\n[CWE-611 XXE](https://cwe.mitre.org/611.html)\n\n# Otro\n\nfin"
+    chunks = rag.chunk_text(md)
+    assert chunks[0]["heading"] == "A05:2021 – Configuración › Lista de CWEs"
+    assert chunks[0]["text"] == "CWE-611 XXE" and chunks[1]["heading"] == "Otro"
+
+
+def test_chunker_change_forces_full_reindex(tmp_path, monkeypatch):
+    proj, data = tmp_path / "p", tmp_path / "d"
+    rag.save_doc(proj, "nmap.md", DOC_NMAP.encode())
+    c = fake_client()
+    first = rag.build_index(c, "qwen3-embedding:0.6b", proj, data)
+    assert rag.build_index(c, "qwen3-embedding:0.6b", proj, data)["embedded"] == 0
+    monkeypatch.setattr(rag, "CHUNKER_VERSION", rag.CHUNKER_VERSION + 1)
+    assert not rag.status(proj, data)["up_to_date"]
+    assert rag.build_index(c, "qwen3-embedding:0.6b", proj, data)["embedded"] == first["chunks"]
+
+
+def test_bm25_prefers_rare_exact_terms():
+    texts = ["El escaneo de puertos con nmap", "Lista: CWE-611 entidades XML externas", "Texto sobre puertos y nmap otra vez"]
+    sc = rag.bm25("¿Qué es la CWE-611?", texts)
+    assert sc.argmax() == 1 and sc[0] == 0
+    assert rag.bm25("nada que ver", texts).sum() == 0
+
+
+def test_hybrid_search_rescues_exact_terms(tmp_path):
+    proj, data = tmp_path / "p", tmp_path / "d"
+    rag.save_doc(proj, "a.md", b"# General\n\nTexto largo sobre seguridad web, aplicaciones y servidores.")
+    rag.save_doc(proj, "b.md", b"# Lista\n\nCWE-611 referencia.")
+    c = fake_client()
+    rag.build_index(c, "qwen3-embedding:0.6b", proj, data)
+    hits = rag.search(c, "qwen3-embedding:0.6b", data, "seguridad web CWE-611", k=2, min_score=0.99, hybrid=True)
+    assert any(h["doc"] == "b.md" for h in hits) and "keyword" in hits[0]
+    assert rag.search(c, "qwen3-embedding:0.6b", data, "seguridad web CWE-611", k=2, min_score=0.99,
+                      hybrid=False) == []

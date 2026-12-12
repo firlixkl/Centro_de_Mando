@@ -41,6 +41,7 @@ DEFAULT_LLM_CONFIG = {
     "rag_top_k": 4,
     "rag_min_score": 0.45,
     "embed_model": "qwen3-embedding:0.6b",
+    "rag_hybrid": True,
 }
 
 README = """# {name}

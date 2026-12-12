@@ -46,7 +46,8 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
         if not cfg.rag_enabled:
             return None
         data = projects.data_dir(slug)
-        return lambda q: rag.search(client, cfg.embed_model, data, q, cfg.rag_top_k, cfg.rag_min_score)
+        return lambda q: rag.search(client, cfg.embed_model, data, q, cfg.rag_top_k, cfg.rag_min_score,
+                                    cfg.rag_hybrid)
     r = APIRouter(prefix="/api")
 
     # -------------------------------------------------------------- proyectos
@@ -146,19 +147,20 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
 
     # ------------------------------------------------------ banco de preguntas
     @r.get("/projects/{slug}/llm/bench")
-    def get_bench(slug: str):
-        return {"questions": bench.load_questions(projects.path(slug)),
+    def get_bench(slug: str, set: str = bench.DEFAULT_SET):  # noqa: A002 - nombre del parámetro en la URL
+        folder = projects.path(slug)
+        return {"set": set, "sets": bench.list_sets(folder), "questions": bench.load_questions(folder, set),
                 "runs": bench.past_runs(projects.data_dir(slug))}
 
     @r.post("/projects/{slug}/llm/bench")
-    def run_bench(slug: str):
+    def run_bench(slug: str, set: str = bench.DEFAULT_SET):  # noqa: A002
         """Lanza el banco en segundo plano; el progreso se consulta con GET .../bench/status."""
         folder = projects.path(slug)
         cfg = load_config(folder)
-        if not bench.load_questions(folder):
-            raise CoreError("invalid_bench", "pruebas/preguntas.jsonl has no questions")
+        if not bench.load_questions(folder, set):
+            raise CoreError("invalid_bench", f"pruebas/{set}.jsonl has no questions")
         return runner.start(slug, lambda **kw: bench.run(client, cfg, folder, projects.data_dir(slug),
-                                                          retrieve=retriever(slug, cfg), **kw))
+                                                          retrieve=retriever(slug, cfg), set_name=set, **kw))
 
     @r.get("/projects/{slug}/llm/bench/status")
     def bench_status(slug: str):
@@ -206,6 +208,6 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
         if not body.query.strip():
             raise CoreError("invalid_messages", "Empty query")
         return rag.search(client, cfg.embed_model, projects.data_dir(slug), body.query,
-                          body.k or cfg.rag_top_k, 0.0)
+                          body.k or cfg.rag_top_k, 0.0, cfg.rag_hybrid)
 
     return r

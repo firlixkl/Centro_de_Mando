@@ -13,7 +13,7 @@ import { useI18n } from '../i18n';
 interface Side { model: string; answer: string; thinking: string; stats: ChatStats | null; error: string; waiting: boolean }
 const empty = (model: string): Side => ({ model, answer: '', thinking: '', stats: null, error: '', waiting: false });
 const pct = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v * 100)} %`);
-const runLabel = (r: BenchRun) => `${shortModel(r.config.model)}${r.config.rag_enabled ? ' + RAG' : ''} · ${new Date(r.at).toLocaleString()} · ${pct(r.mean_score)}`;
+const runLabel = (r: BenchRun) => `${r.set ?? 'preguntas'} · ${shortModel(r.config.model)}${r.config.rag_enabled ? ' + RAG' : ''} · ${new Date(r.at).toLocaleString()} · ${pct(r.mean_score)}`;
 
 function Answer({ side }: { side: Side }) {
   const { t } = useI18n();
