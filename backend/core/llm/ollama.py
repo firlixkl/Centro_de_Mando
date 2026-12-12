@@ -16,6 +16,7 @@ import httpx
 from ..errors import CoreError
 
 DEFAULT_URL = "http://127.0.0.1:11434"
+KEEP_ALIVE = "30m"  # cuánto tiempo deja Ollama el modelo cargado en la GPU tras usarlo
 
 
 def default_url() -> str:
@@ -60,6 +61,20 @@ class Ollama:
                  "context_length": m.get("context_length")}
                 for m in self._get("/api/ps").get("models", [])]
 
+    def load(self, model: str) -> None:
+        """Carga el modelo en la GPU sin generar nada, para que la primera
+        pregunta no tenga que esperar a la carga."""
+        try:
+            res = self._client.post("/api/generate", json={"model": model, "keep_alive": KEEP_ALIVE})
+        except httpx.HTTPError as exc:
+            raise CoreError("ollama_unreachable",
+                            f"Ollama is not answering at {self.base_url}: {exc}", status=503) from exc
+        if res.status_code == 404:
+            raise CoreError("ollama_model_missing", f"Model {model!r} is not downloaded", status=502,
+                            model=model)
+        if res.status_code != 200:
+            raise CoreError("ollama_error", res.text, status=502)
+
     # ------------------------------------------------------------ generación
     def chat_stream(self, model: str, messages: list[dict], options: dict[str, Any] | None = None,
                     think: bool | None = None) -> Iterator[dict]:
@@ -69,7 +84,7 @@ class Ollama:
         estadísticas (tokens generados, tiempos en nanosegundos...).
         """
         body: dict[str, Any] = {"model": model, "messages": messages, "stream": True,
-                                "options": options or {}}
+                                "options": options or {}, "keep_alive": KEEP_ALIVE}
         if think is not None:
             body["think"] = think
         try:

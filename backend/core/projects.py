@@ -35,6 +35,7 @@ DEFAULT_LLM_CONFIG = {
     "temperature": 0.7,
     "num_ctx": 4096,
     "think": False,
+    "num_predict": 1024,
 }
 
 README = """# {name}

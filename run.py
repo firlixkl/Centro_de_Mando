@@ -149,9 +149,98 @@ def stop(procs: list[subprocess.Popen]) -> None:
                     pass
 
 
+# ------------------------------------------------------------------ Ollama
+OLLAMA_URL = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+if not OLLAMA_URL.startswith("http"):
+    OLLAMA_URL = f"http://{OLLAMA_URL}"
+
+
+def ollama_get(path: str, timeout: float = 2):
+    import json
+    import urllib.request
+    with urllib.request.urlopen(f"{OLLAMA_URL}{path}", timeout=timeout) as r:
+        return json.load(r)
+
+
+def ollama_up() -> bool:
+    try:
+        ollama_get("/api/version")
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def llm_models() -> list[str]:
+    """Modelos que usan los proyectos de modelo de lenguaje (config/llm.json)."""
+    import json
+    models = []
+    for cfg in sorted((ROOT / "proyectos").glob("*/config/llm.json")):
+        try:
+            model = json.loads(cfg.read_text(encoding="utf-8")).get("model")
+        except (OSError, ValueError):
+            continue
+        if model and model not in models:
+            models.append(model)
+    return models
+
+
+def prepare_llm() -> None:
+    """Deja listo lo que necesitan los proyectos de modelo de lenguaje:
+    Ollama en marcha, sus modelos descargados y el primero ya cargado en la GPU.
+    Si algo falla se avisa, pero el resto de Centro de mando arranca igual."""
+    models = llm_models()
+    if not models:
+        return
+    exe = shutil.which("ollama")
+    if not ollama_up():
+        if exe is None:
+            say("Aviso: no encuentro Ollama, así que los proyectos de modelo de lenguaje no podrán responder.\n"
+                "         Instálalo con: curl -fsSL https://ollama.com/install.sh | sh")
+            return
+        say("Ollama no está en marcha: lo arranco (registro en data/ollama.log).")
+        (ROOT / "data").mkdir(exist_ok=True)
+        log = open(ROOT / "data" / "ollama.log", "a")
+        subprocess.Popen([exe, "serve"], stdout=log, stderr=log, start_new_session=not IS_WINDOWS)
+        for _ in range(60):
+            if ollama_up():
+                break
+            time.sleep(0.5)
+        else:
+            say("Aviso: Ollama no ha arrancado. Mira data/ollama.log.")
+            return
+    try:
+        have = {m["name"] for m in ollama_get("/api/tags").get("models", [])}
+    except (OSError, ValueError):
+        have = set()
+    for model in models:
+        if model not in have and f"{model}:latest" not in have:
+            if exe is None:
+                say(f"Aviso: falta el modelo {model} y no tengo el comando ollama para descargarlo.")
+                continue
+            say(f"Descargando el modelo {model} (solo la primera vez)...")
+            if subprocess.run([exe, "pull", model]).returncode != 0:
+                say(f"Aviso: no se pudo descargar {model}.")
+
+    def warm_up(model: str) -> None:
+        import json
+        import urllib.request
+        body = json.dumps({"model": model, "keep_alive": "30m"}).encode()
+        req = urllib.request.Request(f"{OLLAMA_URL}/api/generate", data=body,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=120).read()
+            say(f"Modelo {model} cargado en la GPU y listo para responder.")
+        except OSError as exc:
+            say(f"Aviso: no se pudo cargar {model}: {exc}")
+
+    import threading
+    threading.Thread(target=warm_up, args=(models[0],), daemon=True).start()
+
+
 def start() -> None:
     setup_backend()
     setup_frontend()
+    prepare_llm()
     api_port = pick_port(API_PORT, "CDM_API_PORT", "API")
     ui_port = pick_port(UI_PORT, "CDM_UI_PORT", "interfaz")
     env = {**os.environ, "CDM_API_PORT": str(api_port)}

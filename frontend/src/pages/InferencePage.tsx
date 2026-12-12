@@ -9,14 +9,14 @@ import {
   IconAlertTriangle, IconInfoCircle, IconPlayerPlay, IconPlayerStop, IconSend, IconTrash,
 } from '@tabler/icons-react';
 import {
-  chatStream, projectsApi, type BenchQuestion, type BenchRun, type ChatEvent, type ChatMessage,
+  ApiError, chatStream, projectsApi, type BenchQuestion, type BenchStatus, type BenchRun, type ChatEvent, type ChatMessage,
   type ChatStats, type GpuStatus, type LlmConfig, type LlmModel, type LlmStatus, type Project,
 } from '../api';
 import { useI18n, type I18nKey } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
 
 type PromptEvent = Extract<ChatEvent, { type: 'prompt' }>;
-interface Turn extends ChatMessage { thinking?: string; stats?: ChatStats; error?: string }
+interface Turn extends ChatMessage { thinking?: string; stats?: ChatStats; error?: string; waiting?: number }
 
 const gb = (bytes: number) => `${(bytes / 1e9).toFixed(2)} GB`;
 const fmt = (v: number | null | undefined, unit = '', digits = 0) =>
@@ -102,8 +102,9 @@ function ChatTab({ project, status }: { project: Project; status: LlmStatus | nu
     try {
       await chatStream(project.slug, history, (ev) => {
         if (ev.type === 'prompt') setPrompt(ev);
-        else if (ev.type === 'thinking') update((l) => ({ ...l, thinking: (l.thinking ?? '') + ev.text }));
-        else if (ev.type === 'token') update((l) => ({ ...l, content: l.content + ev.text }));
+        else if (ev.type === 'waiting') update((l) => ({ ...l, waiting: ev.seconds }));
+        else if (ev.type === 'thinking') update((l) => ({ ...l, waiting: undefined, thinking: (l.thinking ?? '') + ev.text }));
+        else if (ev.type === 'token') update((l) => ({ ...l, waiting: undefined, content: l.content + ev.text }));
         else if (ev.type === 'stats') update((l) => ({ ...l, stats: ev.stats }));
         else if (ev.type === 'error') update((l) => ({ ...l, error: ev.message }));
       }, abort.current.signal);
@@ -141,7 +142,12 @@ function ChatTab({ project, status }: { project: Project; status: LlmStatus | nu
                   <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
                     {m.content || (busy && i === turns.length - 1 && !m.error ? '…' : '')}
                   </Text>
+                  {m.waiting != null && !m.content && !m.error && (
+                    <Text size="xs" c="yellow">{t('llm.waiting', { s: Math.round(m.waiting) })}</Text>
+                  )}
                   {m.error && <Text size="sm" c="red">{m.error}</Text>}
+                  {m.stats?.done_reason === 'length' && <Text size="xs" c="yellow">{t('llm.cutLength')}</Text>}
+                  {m.stats?.done_reason === 'stopped' && <Text size="xs" c="dimmed">{t('llm.cutStopped')}</Text>}
                   {m.stats && (
                     <Text size="xs" c="dimmed" mt={4}>
                       {fmt(m.stats.output_tokens)} tokens · {fmt(m.stats.tokens_per_second, ' t/s', 1)} · {fmt(m.stats.total_ms, ' ms')}
@@ -227,8 +233,9 @@ function BenchTab({ project }: { project: Project }) {
   const { t, errorText } = useI18n();
   const [questions, setQuestions] = useState<BenchQuestion[]>([]);
   const [runs, setRuns] = useState<BenchRun[]>([]);
-  const [running, setRunning] = useState(false);
+  const [status, setStatus] = useState<BenchStatus>({ state: 'idle' });
   const [shown, setShown] = useState<BenchRun | null>(null);
+  const running = status.state === 'running';
 
   const load = () => projectsApi.bench(project.slug).then((b) => {
     setQuestions(b.questions);
@@ -236,21 +243,35 @@ function BenchTab({ project }: { project: Project }) {
     setShown((s) => s ?? b.runs[0] ?? null);
   }).catch((e) => notifyError(t('common.error'), errorText(e)));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [project.slug]);
+  useEffect(() => { load(); projectsApi.benchStatus(project.slug).then(setStatus).catch(() => undefined); }, [project.slug]);
+
+  // Mientras corre (en segundo plano, en el servidor), se pregunta cada segundo cómo va.
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => {
+      projectsApi.benchStatus(project.slug).then((st) => {
+        setStatus(st);
+        if (st.state === 'done' && st.result) {
+          setShown(st.result);
+          notifyOk(t('llm.bench.done', { score: fmt((st.result.mean_score ?? 0) * 100, ' %') }));
+          load();
+        } else if (st.state === 'failed' && st.error) {
+          notifyError(t('common.error'), errorText(new ApiError(st.error.code, st.error.message)));
+        }
+      }).catch(() => undefined);
+    }, 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, project.slug]);
 
   const run = async () => {
-    setRunning(true);
     try {
-      const r = await projectsApi.runBench(project.slug);
-      setShown(r);
-      notifyOk(t('llm.bench.done', { score: fmt((r.mean_score ?? 0) * 100, ' %') }));
-      await load();
+      setStatus(await projectsApi.runBench(project.slug));
     } catch (e) {
       notifyError(t('common.error'), errorText(e));
-    } finally {
-      setRunning(false);
     }
   };
+  const cancel = () => projectsApi.cancelBench(project.slug).then(setStatus).catch(() => undefined);
 
   const pct = (v: number | null) => (v == null ? '—' : `${Math.round(v * 100)} %`);
 
@@ -258,12 +279,28 @@ function BenchTab({ project }: { project: Project }) {
     <Stack>
       <Alert variant="light" icon={<IconInfoCircle size={18} />}>{t('llm.bench.intro')}</Alert>
       <Group>
-        <Button onClick={run} loading={running} leftSection={<IconPlayerPlay size={16} />}
-          disabled={questions.length === 0}>
-          {t('llm.bench.run', { n: questions.length })}
-        </Button>
+        {running ? (
+          <Button color="red" variant="light" onClick={cancel} leftSection={<IconPlayerStop size={16} />}>
+            {t('llm.bench.cancel')}
+          </Button>
+        ) : (
+          <Button onClick={run} leftSection={<IconPlayerPlay size={16} />} disabled={questions.length === 0}>
+            {t('llm.bench.run', { n: questions.length })}
+          </Button>
+        )}
         <Text size="sm" c="dimmed"><Code>proyectos/{project.slug}/pruebas/preguntas.jsonl</Code></Text>
       </Group>
+
+      {running && (
+        <Card withBorder>
+          <Text size="sm" mb={6}>
+            {t('llm.bench.progress', { done: (status.done ?? 0) + 1, total: status.total || questions.length })}
+          </Text>
+          <Progress value={((status.done ?? 0) / (status.total || questions.length || 1)) * 100} animated mb={6} />
+          <Text size="xs" c="dimmed" lineClamp={2}>{status.current}</Text>
+        </Card>
+      )}
+      {status.state === 'cancelled' && <Text size="sm" c="dimmed">{t('llm.bench.cancelled')}</Text>}
 
       {runs.length > 0 && (
         <Card withBorder>
@@ -365,6 +402,9 @@ function ConfigTab({ project, onSaved }: { project: Project; onSaved: () => void
         <NumberInput mt="md" label={t('llm.config.numCtx')} description={t('llm.config.numCtxHelp')}
           min={256} max={262144} step={1024} value={cfg.num_ctx}
           onChange={(v) => setCfg({ ...cfg, num_ctx: Number(v) || 4096 })} />
+        <NumberInput label={t('llm.config.numPredict')} description={t('llm.config.numPredictHelp')}
+          min={16} max={32768} step={256} value={cfg.num_predict}
+          onChange={(v) => setCfg({ ...cfg, num_predict: Number(v) || 1024 })} />
         <Switch label={t('llm.config.think')} description={t('llm.config.thinkHelp')}
           checked={cfg.think} onChange={(e) => setCfg({ ...cfg, think: e.currentTarget.checked })} />
         <Group justify="flex-end">

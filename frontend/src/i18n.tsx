@@ -518,6 +518,15 @@ const es = {
   'health.wrongApp': 'En el puerto de la API responde otro programa (por ejemplo, otro proyecto tuyo en el puerto 8000). Para esta ventana y vuelve a lanzar python3 run.py: ahora elige solo un puerto libre.',
   'health.down': 'El backend no responde. Mira la terminal donde lanzaste python3 run.py.',
   'health.retry': 'Reintentar',
+  'llm.waiting': 'Esperando al modelo ({s} s). Ollama atiende las peticiones de una en una: si está pasando el banco de preguntas o terminando otra respuesta, esta espera su turno.',
+  'llm.cutLength': 'Respuesta cortada al llegar al máximo de tokens (Configuración → Máximo de tokens por respuesta).',
+  'llm.cutStopped': 'Respuesta parada por ti.',
+  'llm.bench.cancel': 'Parar el examen',
+  'llm.bench.progress': 'Pregunta {done} de {total}…',
+  'llm.bench.cancelled': 'Examen parado.',
+  'llm.config.numPredict': 'Máximo de tokens por respuesta',
+  'llm.config.numPredictHelp': 'Corta la respuesta al llegar a este número. Evita que un modelo pequeño entre en bucle y escriba sin parar, bloqueando a Ollama.',
+  'errors.bench_running': 'El banco ya se está pasando: espera a que termine o páralo.',
 };
 
 type Key = keyof typeof es;
@@ -1037,6 +1046,15 @@ const en: Record<Key, string> = {
   'health.wrongApp': 'Another program answers on the API port (for example another project on port 8000). Stop this and run python3 run.py again: it now picks a free port.',
   'health.down': 'The backend is not answering. Look at the terminal where you ran python3 run.py.',
   'health.retry': 'Retry',
+  'llm.waiting': 'Waiting for the model ({s} s). Ollama serves one request at a time: if it is running the bench or finishing another answer, this one waits its turn.',
+  'llm.cutLength': 'Answer cut at the token limit (Settings → Max tokens per answer).',
+  'llm.cutStopped': 'Answer stopped by you.',
+  'llm.bench.cancel': 'Stop the exam',
+  'llm.bench.progress': 'Question {done} of {total}…',
+  'llm.bench.cancelled': 'Exam stopped.',
+  'llm.config.numPredict': 'Max tokens per answer',
+  'llm.config.numPredictHelp': 'Cuts the answer at this length. Stops a small model from looping forever and blocking Ollama.',
+  'errors.bench_running': 'The bench is already running: wait for it or stop it.',
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { es, en };

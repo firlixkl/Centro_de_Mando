@@ -5,6 +5,9 @@
 - temperature: cuánto se arriesga al elegir palabras (0 = siempre la más probable).
 - num_ctx: tamaño del contexto, cuántos tokens «recuerda» a la vez.
 - think: si el modelo razona en voz alta antes de responder (los que lo admiten).
+- num_predict: máximo de tokens por respuesta. Sin límite, un modelo pequeño
+  puede entrar en bucle y escribir sin parar (y bloquear a Ollama, que atiende
+  las peticiones de una en una).
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ class LLMConfig:
     temperature: float = DEFAULT_LLM_CONFIG["temperature"]
     num_ctx: int = DEFAULT_LLM_CONFIG["num_ctx"]
     think: bool = DEFAULT_LLM_CONFIG["think"]
+    num_predict: int = DEFAULT_LLM_CONFIG["num_predict"]
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "LLMConfig":
@@ -39,17 +43,21 @@ class LLMConfig:
         try:
             self.temperature = float(self.temperature)
             self.num_ctx = int(self.num_ctx)
+            self.num_predict = int(self.num_predict)
         except (TypeError, ValueError) as exc:
             raise CoreError("invalid_param", "Invalid number in the config") from exc
         if not 0 <= self.temperature <= 2:
             raise CoreError("invalid_param", "temperature must be between 0 and 2", param="temperature")
         if not 256 <= self.num_ctx <= 262144:
             raise CoreError("invalid_param", "num_ctx must be between 256 and 262144", param="num_ctx")
+        if not 16 <= self.num_predict <= 32768:
+            raise CoreError("invalid_param", "num_predict must be between 16 and 32768", param="num_predict")
         self.think = bool(self.think)
 
     def options(self) -> dict[str, Any]:
         """Parámetros en el formato que espera Ollama."""
-        return {"temperature": self.temperature, "num_ctx": self.num_ctx}
+        return {"temperature": self.temperature, "num_ctx": self.num_ctx,
+                "num_predict": self.num_predict}
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

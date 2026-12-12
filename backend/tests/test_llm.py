@@ -2,6 +2,7 @@
 métricas, historial y banco de preguntas."""
 
 import json
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,6 +19,15 @@ def client(tmp_path):
     c = TestClient(create_app(tmp_path / "data", ollama=fake_client()))
     assert c.post("/api/projects", json={"name": "Pentest", "kind": "llm"}).status_code == 200
     return c
+
+
+def wait_bench(client, slug="pentest"):
+    for _ in range(100):
+        st = client.get(f"/api/projects/{slug}/llm/bench/status").json()
+        if st["state"] != "running":
+            return st
+        time.sleep(0.05)
+    raise AssertionError("bench did not finish")
 
 
 def sse(res) -> list[dict]:
@@ -115,7 +125,11 @@ def test_bench_score_and_run(client, tmp_path):
     q = tmp_path / "proyectos/pentest/pruebas/preguntas.jsonl"
     q.write_text('{"id": "a", "question": "¿versiones?", "expect": ["nmap", "-sV"]}\n'
                  '{"id": "b", "question": "¿dirs?", "expect": ["gobuster"]}\n', encoding="utf-8")
-    run = client.post("/api/projects/pentest/llm/bench").json()
+    started = client.post("/api/projects/pentest/llm/bench").json()
+    assert started["state"] in ("running", "done")
+    st = wait_bench(client)
+    assert st["state"] == "done", st
+    run = st["result"]
     assert run["questions"] == 2 and run["mean_score"] == 0.5
     assert run["mean_tokens_per_second"] == 80.0
     saved = client.get("/api/projects/pentest/llm/bench").json()
@@ -123,3 +137,63 @@ def test_bench_score_and_run(client, tmp_path):
 
     q.write_text("esto no es json\n", encoding="utf-8")
     assert client.get("/api/projects/pentest/llm/bench").json()["code"] == "invalid_bench"
+
+
+def test_answer_length_is_capped_and_model_kept_loaded(tmp_path):
+    """Sin límite, un modelo pequeño puede escribir en bucle y bloquear Ollama."""
+    sent = {}
+
+    def capture(request):
+        if request.method == "POST":
+            sent.update(json.loads(request.content))
+        return handler(request)
+
+    import httpx
+    from core.llm import Ollama
+    from fake_ollama import handler
+    c = Ollama("http://ollama.test", transport=httpx.MockTransport(capture))
+    list(inference.chat(c, LLMConfig(), [{"role": "user", "content": "hola"}], gpu=lambda: None))
+    assert sent["options"]["num_predict"] == 1024 and sent["keep_alive"] == "30m"
+    with pytest.raises(CoreError):
+        LLMConfig.from_dict({"num_predict": 0})
+
+
+def test_stop_cuts_the_generation():
+    calls = {"n": 0}
+
+    def stop():
+        calls["n"] += 1
+        return calls["n"] > 2  # deja pasar dos trozos y luego corta
+
+    events = list(inference.chat(fake_client(), LLMConfig(), [{"role": "user", "content": "x"}],
+                                 gpu=lambda: None, should_stop=stop))
+    text = "".join(e["text"] for e in events if e["type"] == "token")
+    assert text == "Usa nmap " and events[-1]["stats"]["done_reason"] == "stopped"
+
+
+def test_bench_cannot_run_twice_and_can_be_cancelled(client, tmp_path):
+    import threading
+    gate = threading.Event()
+    runner = bench.BenchRunner()
+    runner.start("x", lambda **kw: (gate.wait(2), {"questions": 0})[1])
+    with pytest.raises(CoreError) as e:
+        runner.start("x", lambda **kw: {"questions": 0})
+    assert e.value.code == "bench_running"
+    gate.set()
+    for _ in range(50):
+        if runner.status("x")["state"] != "running":
+            break
+        time.sleep(0.02)
+    assert runner.status("x")["state"] == "done"
+
+    def slow(should_stop, **kw):
+        while not should_stop():
+            time.sleep(0.01)
+        raise CoreError("cancelled", "stop")
+    runner.start("y", slow)
+    runner.cancel("y")
+    for _ in range(50):
+        if runner.status("y")["state"] != "running":
+            break
+        time.sleep(0.02)
+    assert runner.status("y")["state"] == "cancelled"

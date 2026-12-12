@@ -481,6 +481,7 @@ export interface LlmConfig {
   temperature: number;
   num_ctx: number;
   think: boolean;
+  num_predict: number;
 }
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
@@ -504,6 +505,7 @@ export type ChatEvent =
   | { type: 'thinking'; text: string }
   | { type: 'token'; text: string }
   | { type: 'stats'; stats: ChatStats }
+  | { type: 'waiting'; seconds: number }
   | { type: 'error'; code: string; message: string };
 
 export interface BenchQuestion { id: string; question: string; expect: string[] }
@@ -526,6 +528,15 @@ export interface BenchRun {
 
 export interface Health { ok: boolean; app?: string; version?: string }
 
+export interface BenchStatus {
+  state: 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
+  done?: number;
+  total?: number;
+  current?: string | null;
+  result?: BenchRun | null;
+  error?: { code: string; message: string } | null;
+}
+
 export const projectsApi = {
   health: () => request<Health>('/health'),
   list: () => request<Project[]>('/projects'),
@@ -537,7 +548,9 @@ export const projectsApi = {
   saveConfig: (slug: string, cfg: LlmConfig) =>
     request<LlmConfig>(`/projects/${slug}/llm/config`, json('PUT', cfg)),
   bench: (slug: string) => request<{ questions: BenchQuestion[]; runs: BenchRun[] }>(`/projects/${slug}/llm/bench`),
-  runBench: (slug: string) => request<BenchRun>(`/projects/${slug}/llm/bench`, { method: 'POST' }),
+  runBench: (slug: string) => request<BenchStatus>(`/projects/${slug}/llm/bench`, { method: 'POST' }),
+  benchStatus: (slug: string) => request<BenchStatus>(`/projects/${slug}/llm/bench/status`),
+  cancelBench: (slug: string) => request<BenchStatus>(`/projects/${slug}/llm/bench/cancel`, { method: 'POST' }),
 };
 
 /** Chat en directo: lee los eventos SSE del backend según llegan. */

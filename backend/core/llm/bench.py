@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 import unicodedata
+import threading
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -56,18 +58,24 @@ def score(answer: str, expect: list[str]) -> tuple[float | None, list[str]]:
     return round(1 - len(missing) / len(expect), 3), missing
 
 
-def run(client: Ollama, cfg: LLMConfig, project_dir: Path, data_dir: Path) -> dict:
+def run(client: Ollama, cfg: LLMConfig, project_dir: Path, data_dir: Path,
+        on_progress: Callable[[int, int, str], None] = lambda done, total, q: None,
+        should_stop: Callable[[], bool] = lambda: False) -> dict:
     questions = load_questions(project_dir)
     if not questions:
         raise CoreError("invalid_bench", "pruebas/preguntas.jsonl has no questions")
     results = []
-    for q in questions:
-        out = complete(client, cfg, q["question"])
+    for i, q in enumerate(questions):
+        if should_stop():
+            raise CoreError("cancelled", "Bench cancelled")
+        on_progress(i, len(questions), q["question"])
+        out = complete(client, cfg, q["question"], should_stop)
         s, missing = score(out["answer"], q["expect"])
         results.append({**q, "answer": out["answer"], "score": s, "missing": missing,
                         "tokens_per_second": out["stats"].get("tokens_per_second"),
                         "output_tokens": out["stats"].get("output_tokens"),
-                        "total_ms": out["stats"].get("total_ms")})
+                        "total_ms": out["stats"].get("total_ms"),
+                        "done_reason": out["stats"].get("done_reason")})
     scored = [r["score"] for r in results if r["score"] is not None]
     speeds = [r["tokens_per_second"] for r in results if r["tokens_per_second"]]
     summary = {
@@ -97,3 +105,51 @@ def past_runs(data_dir: Path, limit: int = 20) -> list[dict]:
         runs.append({k: d[k] for k in ("at", "config", "questions", "mean_score",
                                        "mean_tokens_per_second")} | {"results": d["results"]})
     return runs
+
+
+class BenchRunner:
+    """Pasa el banco en segundo plano, un proyecto cada vez.
+
+    Puede tardar minutos, así que no se hace dentro de una petición HTTP (el
+    navegador acabaría cortándola): la interfaz lo lanza y pregunta cómo va."""
+
+    def __init__(self) -> None:
+        self._state: dict[str, dict] = {}
+        self._stop: dict[str, threading.Event] = {}
+        self._lock = threading.Lock()
+
+    def status(self, slug: str) -> dict:
+        with self._lock:
+            return dict(self._state.get(slug, {"state": "idle"}))
+
+    def _set(self, slug: str, **kw) -> None:
+        with self._lock:
+            self._state[slug] = {**self._state.get(slug, {}), **kw}
+
+    def start(self, slug: str, job: Callable[..., dict]) -> dict:
+        with self._lock:
+            if self._state.get(slug, {}).get("state") == "running":
+                raise CoreError("bench_running", "The bench is already running", status=409)
+            stop = self._stop[slug] = threading.Event()
+            self._state[slug] = {"state": "running", "done": 0, "total": 0, "current": None,
+                                 "result": None, "error": None}
+
+        def work() -> None:
+            try:
+                result = job(on_progress=lambda d, t, q: self._set(slug, done=d, total=t, current=q),
+                             should_stop=stop.is_set)
+                self._set(slug, state="done", done=result["questions"], current=None, result=result)
+            except CoreError as exc:
+                state = "cancelled" if exc.code == "cancelled" else "failed"
+                self._set(slug, state=state, current=None, error={"code": exc.code, "message": exc.message})
+            except Exception as exc:  # que se vea en la interfaz en vez de perderse
+                self._set(slug, state="failed", current=None,
+                          error={"code": "unexpected", "message": repr(exc)})
+
+        threading.Thread(target=work, name=f"bench-{slug}", daemon=True).start()
+        return self.status(slug)
+
+    def cancel(self, slug: str) -> dict:
+        if slug in self._stop:
+            self._stop[slug].set()
+        return self.status(slug)

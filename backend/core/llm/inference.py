@@ -69,8 +69,12 @@ def stats_from(final: dict, started: float, first_token: float | None,
 
 
 def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | None = None,
-         gpu: Callable[[], dict | None] = gpu_status) -> Iterator[dict]:
-    """Genera eventos: prompt, thinking*, token*, stats (o error)."""
+         gpu: Callable[[], dict | None] = gpu_status,
+         should_stop: Callable[[], bool] = lambda: False) -> Iterator[dict]:
+    """Genera eventos: prompt, thinking*, token*, stats (o error).
+
+    Si `should_stop()` se vuelve cierto (el usuario pulsa Parar o cierra la
+    página), se corta la conexión con Ollama y este deja de generar."""
     messages = build_messages(cfg, history)
     started = time.perf_counter()
     gpu_before = gpu()
@@ -78,7 +82,13 @@ def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | No
            "think": cfg.think}
 
     answer, thinking, first_token, final = [], [], None, {}
-    for chunk in client.chat_stream(cfg.model, messages, cfg.options(), think=cfg.think):
+    stream = client.chat_stream(cfg.model, messages, cfg.options(), think=cfg.think)
+    stopped = False
+    for chunk in stream:
+        if should_stop():
+            stream.close()  # cierra la conexión: Ollama cancela la generación
+            stopped = True
+            break
         msg = chunk.get("message", {})
         if msg.get("thinking"):
             first_token = first_token or time.perf_counter()
@@ -96,6 +106,8 @@ def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | No
     except CoreError:
         loaded = []
     stats = stats_from(final, started, first_token, gpu_before, gpu(), loaded)
+    if stopped:
+        stats["done_reason"] = "stopped"
     yield {"type": "stats", "stats": stats}
 
     if log_dir is not None:
@@ -107,10 +119,12 @@ def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | No
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
-def complete(client: Ollama, cfg: LLMConfig, question: str) -> dict:
+def complete(client: Ollama, cfg: LLMConfig, question: str,
+             should_stop: Callable[[], bool] = lambda: False) -> dict:
     """Respuesta completa, sin streaming (para el banco de preguntas)."""
     out = {"answer": "", "thinking": "", "stats": {}}
-    for ev in chat(client, cfg, [{"role": "user", "content": question}], gpu=lambda: None):
+    for ev in chat(client, cfg, [{"role": "user", "content": question}], gpu=lambda: None,
+                   should_stop=should_stop):
         if ev["type"] == "token":
             out["answer"] += ev["text"]
         elif ev["type"] == "thinking":
