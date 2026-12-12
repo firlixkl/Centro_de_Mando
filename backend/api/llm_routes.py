@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from core import CoreError
-from core.llm import Ollama, bench, inference, load_config, save_config
+from core.llm import LLMConfig, Ollama, bench, inference, load_config, save_config
 from core.llm.gpu import gpu_status
 from core.projects import Projects
 
@@ -28,6 +28,7 @@ class ProjectBody(BaseModel):
 
 class ChatBody(BaseModel):
     messages: list[dict[str, Any]] = Field(default_factory=list)
+    model: str | None = None  # para comparar: usa otro modelo con el resto de la configuración
 
 
 def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
@@ -78,6 +79,8 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
         por evento (prompt, thinking, token, stats o error)."""
         folder = projects.path(slug)
         cfg = load_config(folder)
+        if body.model:
+            cfg = LLMConfig.from_dict({**cfg.to_dict(), "model": body.model})
         inference.build_messages(cfg, body.messages)  # valida antes de empezar a emitir
 
         def events():

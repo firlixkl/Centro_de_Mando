@@ -513,11 +513,22 @@ export type ChatEvent =
   | { type: 'waiting'; seconds: number }
   | { type: 'error'; code: string; message: string };
 
-export interface BenchQuestion { id: string; question: string; expect: string[] }
+export interface BenchQuestion {
+  id: string;
+  question: string;
+  category: string;
+  expect: string[];
+  command: string[];
+  forbid: string[];
+}
 export interface BenchResult extends BenchQuestion {
   answer: string;
   score: number | null;
   missing: string[];
+  parts?: { keywords?: number; command?: number };
+  matched_command?: string | null;
+  forbidden?: string[];
+  done_reason?: string | null;
   tokens_per_second: number | null;
   output_tokens: number | null;
   total_ms: number | null;
@@ -529,6 +540,8 @@ export interface BenchRun {
   mean_score: number | null;
   mean_tokens_per_second: number | null;
   results: BenchResult[];
+  by_category?: Record<string, number>;
+  file?: string;
 }
 
 export interface Health { ok: boolean; app?: string; version?: string }
@@ -561,8 +574,9 @@ export const projectsApi = {
 /** Chat en directo: lee los eventos SSE del backend según llegan. */
 export async function chatStream(
   slug: string, messages: ChatMessage[], onEvent: (ev: ChatEvent) => void, signal?: AbortSignal,
+  model?: string,
 ): Promise<void> {
-  const res = await send(`/projects/${slug}/llm/chat`, { ...json('POST', { messages }), signal });
+  const res = await send(`/projects/${slug}/llm/chat`, { ...json('POST', { messages, model }), signal });
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();
   let buffer = '';

@@ -214,3 +214,31 @@ def test_think_splitter(chunks, thinking, answer):
     out = [x for c in chunks for x in sp.feed(c)] + sp.flush()
     assert "".join(t for k, t in out if k == "thinking") == thinking
     assert "".join(t for k, t in out if k == "token") == answer
+
+
+def test_grade_command_keywords_and_forbid():
+    q = {"expect": ["version", "puerto|port"], "command": [r"^nmap\b", "-sV"], "forbid": [r"10\.0\.0\.0/24"]}
+    g = bench.grade("Usa `nmap -sV 10.0.0.5` para ver la versión de cada puerto", q)
+    assert g["score"] == 1.0 and g["matched_command"] == "nmap -sV 10.0.0.5"
+    g = bench.grade("```bash\n$ nmap 10.0.0.5\n```\nversion port", q)
+    assert g["parts"] == {"keywords": 1.0, "command": 0.0} and g["score"] == 0.5
+    g = bench.grade("`nmap -sV 10.0.0.0/24` version puerto", q)
+    assert g["score"] == 0.0 and g["forbidden"]
+    assert bench.grade("nada", {})["score"] is None
+    assert bench.by_category([{"category": "a", "score": 1.0}, {"category": "a", "score": 0.0},
+                              {"category": "b", "score": None}]) == {"a": 0.5}
+
+
+def test_bad_regex_in_bench_is_reported(tmp_path):
+    (tmp_path / "pruebas").mkdir()
+    (tmp_path / "pruebas" / "preguntas.jsonl").write_text('{"question": "x", "command": ["("]}\n')
+    with pytest.raises(CoreError) as e:
+        bench.load_questions(tmp_path)
+    assert e.value.code == "invalid_bench"
+
+
+def test_chat_with_model_override(client):
+    events = sse(client.post("/api/projects/pentest/llm/chat", json={
+        "messages": [{"role": "user", "content": "hola"}], "model": "no-existe"}))
+    assert events[0]["model"] == "no-existe" and events[-1]["code"] == "ollama_model_missing"
+    assert client.get("/api/projects/pentest/llm/config").json()["model"] == "qwen3:1.7b"

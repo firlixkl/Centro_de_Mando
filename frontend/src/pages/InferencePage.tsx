@@ -14,6 +14,7 @@ import {
 } from '../api';
 import { useI18n, type I18nKey } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
+import CompareModels from '../components/CompareModels';
 
 type PromptEvent = Extract<ChatEvent, { type: 'prompt' }>;
 interface Turn extends ChatMessage { thinking?: string; stats?: ChatStats; error?: string; waiting?: number }
@@ -327,6 +328,15 @@ function BenchTab({ project }: { project: Project }) {
         </Card>
       )}
 
+      {shown?.by_category && Object.keys(shown.by_category).length > 0 && (
+        <Group gap="xs">
+          {Object.entries(shown.by_category).map(([c, v]) => (
+            <Badge key={c} variant="light" size="lg" color={v >= 0.75 ? 'teal' : v >= 0.4 ? 'yellow' : 'red'}>
+              {c}: {pct(v)}
+            </Badge>
+          ))}
+        </Group>
+      )}
       {shown && (
         <Accordion variant="separated">
           {shown.results.map((r) => (
@@ -340,10 +350,23 @@ function BenchTab({ project }: { project: Project }) {
                 </Group>
               </Accordion.Control>
               <Accordion.Panel>
-                <Text size="xs" c="dimmed" mb={4}>
-                  {t('llm.bench.expect')}: {r.expect.map((w) => <Code key={w} mr={4}>{w}</Code>)}
-                  {r.missing.length > 0 && <> · {t('llm.bench.missing')}: {r.missing.join(', ')}</>}
-                </Text>
+                <Stack gap={2} mb={6}>
+                  {r.category && <Text size="xs" c="dimmed">{t('compare.category')}: {r.category}</Text>}
+                  {r.expect.length > 0 && (
+                    <Text size="xs" c="dimmed">
+                      {t('llm.bench.expect')}: {r.expect.map((w) => <Code key={w} mr={4}>{w}</Code>)}
+                      {r.missing.length > 0 && <> · {t('llm.bench.missing')}: {r.missing.join(', ')}</>}
+                    </Text>
+                  )}
+                  {r.command && r.command.length > 0 && (
+                    <Text size="xs" c={r.matched_command ? 'teal' : 'red'}>
+                      {t('llm.bench.command')}: {r.matched_command ? <Code>{r.matched_command}</Code> : t('llm.bench.noCommand')}
+                    </Text>
+                  )}
+                  {r.forbidden && r.forbidden.length > 0 && (
+                    <Text size="xs" c="red">{t('llm.bench.forbidden')}</Text>
+                  )}
+                </Stack>
                 <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{r.answer}</Text>
               </Accordion.Panel>
             </Accordion.Item>
@@ -473,10 +496,12 @@ export default function InferencePage({ project }: { project: Project }) {
         <Tabs.List mb="md">
           <Tabs.Tab value="chat">{t('llm.tab.chat')}</Tabs.Tab>
           <Tabs.Tab value="bench">{t('llm.tab.bench')}</Tabs.Tab>
+          <Tabs.Tab value="compare">{t('llm.tab.compare')}</Tabs.Tab>
           <Tabs.Tab value="config">{t('llm.tab.config')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="chat"><ChatTab project={project} status={status} /></Tabs.Panel>
         <Tabs.Panel value="bench"><BenchTab project={project} /></Tabs.Panel>
+        <Tabs.Panel value="compare"><CompareModels project={project} /></Tabs.Panel>
         <Tabs.Panel value="config"><ConfigTab project={project} onSaved={refresh} /></Tabs.Panel>
       </Tabs>
     </Stack>
