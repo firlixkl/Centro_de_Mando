@@ -527,6 +527,9 @@ const es = {
   'llm.config.numPredict': 'Máximo de tokens por respuesta',
   'llm.config.numPredictHelp': 'Corta la respuesta al llegar a este número. Evita que un modelo pequeño entre en bucle y escriba sin parar, bloqueando a Ollama.',
   'errors.bench_running': 'El banco ya se está pasando: espera a que termine o páralo.',
+  'llm.config.thinkUnsupported': 'Este modelo no tiene el canal de razonamiento de Ollama. Si escribe su razonamiento entre <think> y </think>, la app lo separa igualmente y lo verás aparte.',
+  'llm.config.repeat': 'Penalización por repetición',
+  'llm.config.repeatHelp': 'Castiga volver a escribir lo que ya ha escrito (1 = sin castigo). Los modelos pequeños tienden a repetirse en bucle; entre 1.1 y 1.2 suele bastar. Demasiado alto y evita palabras que sí debería repetir.',
 };
 
 type Key = keyof typeof es;
@@ -1055,6 +1058,9 @@ const en: Record<Key, string> = {
   'llm.config.numPredict': 'Max tokens per answer',
   'llm.config.numPredictHelp': 'Cuts the answer at this length. Stops a small model from looping forever and blocking Ollama.',
   'errors.bench_running': 'The bench is already running: wait for it or stop it.',
+  'llm.config.thinkUnsupported': 'This model has no Ollama reasoning channel. If it writes its reasoning between <think> and </think>, the app still separates it and shows it apart.',
+  'llm.config.repeat': 'Repeat penalty',
+  'llm.config.repeatHelp': 'Penalizes writing again what it already wrote (1 = none). Small models tend to loop; 1.1-1.2 is usually enough. Too high and it avoids words it should repeat.',
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { es, en };

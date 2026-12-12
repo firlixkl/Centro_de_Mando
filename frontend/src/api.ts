@@ -473,7 +473,11 @@ export interface LlmModel {
   parameter_size: string | null;
   quantization: string | null;
   family: string | null;
+  capabilities: string[];
 }
+
+/** «hf.co/usuario/Modelo_GGUF:Q4_K_M» -> «Modelo_GGUF:Q4_K_M» (los de Hugging Face tienen nombres larguísimos). */
+export const shortModel = (name: string) => (name.startsWith('hf.co/') ? name.split('/').slice(2).join('/') : name);
 
 export interface LlmConfig {
   model: string;
@@ -482,6 +486,7 @@ export interface LlmConfig {
   num_ctx: number;
   think: boolean;
   num_predict: number;
+  repeat_penalty: number;
 }
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }

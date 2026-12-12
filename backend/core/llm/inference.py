@@ -29,6 +29,64 @@ NS = 1e9  # Ollama da los tiempos en nanosegundos
 ROLES = ("user", "assistant")
 
 
+class ThinkSplitter:
+    """Separa el razonamiento cuando el modelo lo escribe dentro del texto.
+
+    Algunos modelos (p. ej. GGUF de Hugging Face entrenados para «pensar») no
+    usan el canal de razonamiento de Ollama: escriben `<think>...</think>` en
+    la propia respuesta. Aquí se separa en directo, aunque las etiquetas
+    lleguen partidas entre trozos.
+    """
+
+    OPEN, CLOSE = "<think", "</think>"
+
+    def __init__(self) -> None:
+        self.mode = "start"   # start | think | answer
+        self.buf = ""
+        self.trim = False     # quitar el salto de línea que suele seguir a </think>
+
+    def feed(self, text: str) -> list[tuple[str, str]]:
+        self.buf += text
+        out: list[tuple[str, str]] = []
+        if self.mode == "start":
+            stripped = self.buf.lstrip()
+            if len(stripped) < len(self.OPEN) and self.OPEN.startswith(stripped):
+                return out  # aún no se sabe si empieza con <think
+            if stripped.startswith(self.OPEN):
+                end = stripped.find(">")
+                if end < 0:
+                    return out
+                self.mode, self.buf = "think", stripped[end + 1:]
+            else:
+                self.mode = "answer"
+        if self.mode == "think":
+            cut = self.buf.find(self.CLOSE)
+            if cut >= 0:
+                if cut:
+                    out.append(("thinking", self.buf[:cut]))
+                self.mode, self.buf, self.trim = "answer", self.buf[cut + len(self.CLOSE):], True
+            else:
+                keep = len(self.CLOSE) - 1  # por si la etiqueta de cierre llega partida
+                if len(self.buf) > keep:
+                    out.append(("thinking", self.buf[:-keep]))
+                    self.buf = self.buf[-keep:]
+                return out
+        if self.mode == "answer" and self.trim:
+            self.buf = self.buf.lstrip()
+            self.trim = not self.buf
+        if self.mode == "answer" and self.buf:
+            out.append(("token", self.buf))
+            self.buf = ""
+        return out
+
+    def flush(self) -> list[tuple[str, str]]:
+        if not self.buf:
+            return []
+        kind = "thinking" if self.mode == "think" else "token"
+        text, self.buf = self.buf, ""
+        return [(kind, text)]
+
+
 def build_messages(cfg: LLMConfig, history: list[dict]) -> list[dict]:
     """Prompt completo: el de sistema delante y luego la conversación."""
     msgs = []
@@ -82,6 +140,7 @@ def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | No
            "think": cfg.think}
 
     answer, thinking, first_token, final = [], [], None, {}
+    splitter = ThinkSplitter()
     stream = client.chat_stream(cfg.model, messages, cfg.options(), think=cfg.think)
     stopped = False
     for chunk in stream:
@@ -96,10 +155,14 @@ def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | No
             yield {"type": "thinking", "text": msg["thinking"]}
         if msg.get("content"):
             first_token = first_token or time.perf_counter()
-            answer.append(msg["content"])
-            yield {"type": "token", "text": msg["content"]}
+            for kind, text in splitter.feed(msg["content"]):
+                (thinking if kind == "thinking" else answer).append(text)
+                yield {"type": kind, "text": text}
         if chunk.get("done"):
             final = chunk
+    for kind, text in splitter.flush():
+        (thinking if kind == "thinking" else answer).append(text)
+        yield {"type": kind, "text": text}
 
     try:
         loaded = client.running()

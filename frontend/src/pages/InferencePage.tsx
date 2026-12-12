@@ -9,7 +9,7 @@ import {
   IconAlertTriangle, IconInfoCircle, IconPlayerPlay, IconPlayerStop, IconSend, IconTrash,
 } from '@tabler/icons-react';
 import {
-  ApiError, chatStream, projectsApi, type BenchQuestion, type BenchStatus, type BenchRun, type ChatEvent, type ChatMessage,
+  ApiError, chatStream, projectsApi, shortModel, type BenchQuestion, type BenchStatus, type BenchRun, type ChatEvent, type ChatMessage,
   type ChatStats, type GpuStatus, type LlmConfig, type LlmModel, type LlmStatus, type Project,
 } from '../api';
 import { useI18n, type I18nKey } from '../i18n';
@@ -381,15 +381,24 @@ function ConfigTab({ project, onSaved }: { project: Project; onSaved: () => void
     }
   };
   const options = models.map((m) => ({
-    value: m.name, label: `${m.name} · ${m.parameter_size ?? '?'} · ${m.quantization ?? ''} · ${gb(m.size)}`,
+    value: m.name, label: `${shortModel(m.name)} · ${m.parameter_size ?? '?'} · ${m.quantization ?? ''} · ${gb(m.size)}`,
   }));
   if (!options.some((o) => o.value === cfg.model)) options.unshift({ value: cfg.model, label: cfg.model });
+  // ¿El modelo elegido sabe razonar por el canal de Ollama? Si no, el interruptor no aplica.
+  const chosen = models.find((m) => m.name === cfg.model);
+  const canThink = !chosen || chosen.capabilities.length === 0 || chosen.capabilities.includes('thinking');
 
   return (
     <Card withBorder maw={760}>
       <Stack>
         <Select label={t('llm.config.model')} description={t('llm.config.modelHelp')} data={options}
-          value={cfg.model} onChange={(v) => v && setCfg({ ...cfg, model: v })} searchable />
+          value={cfg.model} searchable
+          onChange={(v) => {
+            if (!v) return;
+            const m = models.find((x) => x.name === v);
+            const thinks = !m || m.capabilities.length === 0 || m.capabilities.includes('thinking');
+            setCfg({ ...cfg, model: v, think: thinks ? cfg.think : false });
+          }} />
         <Textarea label={t('llm.config.system')} description={t('llm.config.systemHelp')} autosize minRows={4}
           value={cfg.system} onChange={(e) => setCfg({ ...cfg, system: e.currentTarget.value })} />
         <div>
@@ -399,14 +408,23 @@ function ConfigTab({ project, onSaved }: { project: Project; onSaved: () => void
             onChange={(v) => setCfg({ ...cfg, temperature: v })}
             marks={[{ value: 0, label: '0' }, { value: 0.7, label: '0.7' }, { value: 2, label: '2' }]} />
         </div>
+        <div>
+          <Text size="sm" fw={500} mt="md">{t('llm.config.repeat')}: {cfg.repeat_penalty}</Text>
+          <Text size="xs" c="dimmed" mb={6}>{t('llm.config.repeatHelp')}</Text>
+          <Slider min={1} max={2} step={0.05} value={cfg.repeat_penalty}
+            onChange={(v) => setCfg({ ...cfg, repeat_penalty: v })}
+            marks={[{ value: 1, label: '1' }, { value: 1.1, label: '1.1' }, { value: 2, label: '2' }]} />
+        </div>
         <NumberInput mt="md" label={t('llm.config.numCtx')} description={t('llm.config.numCtxHelp')}
           min={256} max={262144} step={1024} value={cfg.num_ctx}
           onChange={(v) => setCfg({ ...cfg, num_ctx: Number(v) || 4096 })} />
         <NumberInput label={t('llm.config.numPredict')} description={t('llm.config.numPredictHelp')}
           min={16} max={32768} step={256} value={cfg.num_predict}
           onChange={(v) => setCfg({ ...cfg, num_predict: Number(v) || 1024 })} />
-        <Switch label={t('llm.config.think')} description={t('llm.config.thinkHelp')}
-          checked={cfg.think} onChange={(e) => setCfg({ ...cfg, think: e.currentTarget.checked })} />
+        <Switch label={t('llm.config.think')}
+          description={t(canThink ? 'llm.config.thinkHelp' : 'llm.config.thinkUnsupported')}
+          disabled={!canThink} checked={cfg.think && canThink}
+          onChange={(e) => setCfg({ ...cfg, think: e.currentTarget.checked })} />
         <Group justify="flex-end">
           <Button onClick={save} loading={saving}>{t('common.save')}</Button>
         </Group>
@@ -440,7 +458,7 @@ export default function InferencePage({ project }: { project: Project }) {
           <Text c="dimmed" size="sm">{t('llm.intro')}</Text>
         </div>
         <Group gap="xs">
-          {model && <Badge size="lg" variant="light" color="grape">{model}</Badge>}
+          {model && <Badge size="lg" variant="light" color="grape" title={model}>{shortModel(model)}</Badge>}
           <Badge size="lg" variant="dot" color={status?.ok ? 'teal' : 'red'}>
             Ollama {status?.ok ? status.version : t('llm.off')}
           </Badge>

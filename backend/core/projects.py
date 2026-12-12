@@ -36,6 +36,7 @@ DEFAULT_LLM_CONFIG = {
     "num_ctx": 4096,
     "think": False,
     "num_predict": 1024,
+    "repeat_penalty": 1.1,
 }
 
 README = """# {name}

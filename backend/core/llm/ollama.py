@@ -52,7 +52,8 @@ class Ollama:
             d = m.get("details", {})
             out.append({"name": m["name"], "size": m.get("size", 0),
                         "parameter_size": d.get("parameter_size"),
-                        "quantization": d.get("quantization_level"), "family": d.get("family")})
+                        "quantization": d.get("quantization_level"), "family": d.get("family"),
+                        "capabilities": m.get("capabilities", [])})
         return sorted(out, key=lambda m: m["size"])
 
     def running(self) -> list[dict]:
@@ -85,8 +86,8 @@ class Ollama:
         """
         body: dict[str, Any] = {"model": model, "messages": messages, "stream": True,
                                 "options": options or {}, "keep_alive": KEEP_ALIVE}
-        if think is not None:
-            body["think"] = think
+        if think:  # solo se envía si se pide: los modelos sin razonamiento dan error con él
+            body["think"] = True
         try:
             with self._client.stream("POST", "/api/chat", json=body) as res:
                 if res.status_code != 200:

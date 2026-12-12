@@ -154,6 +154,9 @@ def test_answer_length_is_capped_and_model_kept_loaded(tmp_path):
     c = Ollama("http://ollama.test", transport=httpx.MockTransport(capture))
     list(inference.chat(c, LLMConfig(), [{"role": "user", "content": "hola"}], gpu=lambda: None))
     assert sent["options"]["num_predict"] == 1024 and sent["keep_alive"] == "30m"
+    assert sent["options"]["repeat_penalty"] == 1.1 and "think" not in sent
+    with pytest.raises(CoreError):
+        LLMConfig.from_dict({"repeat_penalty": 0.5})
     with pytest.raises(CoreError):
         LLMConfig.from_dict({"num_predict": 0})
 
@@ -197,3 +200,17 @@ def test_bench_cannot_run_twice_and_can_be_cancelled(client, tmp_path):
             break
         time.sleep(0.02)
     assert runner.status("y")["state"] == "cancelled"
+
+
+@pytest.mark.parametrize("chunks,thinking,answer", [
+    (["Hola", " mundo"], "", "Hola mundo"),
+    (["<think>", "uno ", "dos</think>", "\nRespuesta"], "uno dos", "Respuesta"),
+    (["<thi", "nk step by step>\npaso 1</th", "ink>Hecho"], "\npaso 1", "Hecho"),
+    (["<think>sin cerrar"], "sin cerrar", ""),
+    (["<b>negrita</b>"], "", "<b>negrita</b>"),
+])
+def test_think_splitter(chunks, thinking, answer):
+    sp = inference.ThinkSplitter()
+    out = [x for c in chunks for x in sp.feed(c)] + sp.flush()
+    assert "".join(t for k, t in out if k == "thinking") == thinking
+    assert "".join(t for k, t in out if k == "token") == answer
