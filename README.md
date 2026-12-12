@@ -562,3 +562,17 @@ VRAM de la gráfica y del modelo, configuración (modelo, prompt de sistema, tem
 y un **banco de preguntas** que guarda cada pasada en `data/banco/` para comparar versiones.
 
 Código: `backend/core/projects.py` y `backend/core/llm/` (sin dependencias del ML clásico).
+
+### Ver por dentro (opcional)
+
+Página para abrir el modelo de lenguaje y ver qué pasa en cada capa: mapa de calor capa × token,
+cómo se forma la respuesta (logit lens), neuronas con más tráfico, atención por capa y cabeza,
+y un mapa 3D (PCA) de cómo agrupa el modelo las preguntas del banco. Usa PyTorch y los pesos de
+Hugging Face (por defecto `Qwen/Qwen3-1.7B`), no Ollama:
+
+```bash
+python3 run.py setup-viz     # una vez: PyTorch 2.9.1 (CUDA 12.6, válido para el driver 550) y transformers
+```
+
+Al cargar el modelo, los de Ollama salen de la GPU para dejar sitio y se recargan solos al chatear.
+Código: `backend/core/viz/` y `frontend/src/pages/InsidePage.tsx`.

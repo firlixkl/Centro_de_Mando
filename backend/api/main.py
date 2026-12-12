@@ -21,9 +21,11 @@ from pydantic import BaseModel, Field
 
 from core import CoreError, Workspace, cleaning, datasets, groups, models, presets, training
 from core.jobs import JobManager
+from core.llm import Ollama
 from core.projects import GENERAL, Projects
 
 from .llm_routes import llm_router
+from .viz_routes import viz_router
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 PROJECT_HEADER = "X-Project"
@@ -135,7 +137,7 @@ class PredictBody(BaseModel):
 
 
 def create_app(data_dir: str | Path | None = None, projects_dir: str | Path | None = None,
-               ollama=None) -> FastAPI:
+               ollama=None, viz_engine=None) -> FastAPI:
     """`data_dir` es el proyecto «general»; `projects_dir`, la carpeta `proyectos/`
     (por defecto, junto a `data_dir`). `ollama` permite inyectar un cliente falso."""
     data_dir = Path(data_dir or os.environ.get("CDM_DATA_DIR", DEFAULT_DATA_DIR))
@@ -342,6 +344,8 @@ def create_app(data_dir: str | Path | None = None, projects_dir: str | Path | No
         return {"results": training.predict(ws, model_id, body.rows)}
 
     app.include_router(api)
+    ollama = ollama or Ollama()
     app.include_router(llm_router(hub.projects, ollama))
+    app.include_router(viz_router(hub.projects, viz_engine, ollama))
     return app
 

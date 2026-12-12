@@ -6,7 +6,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
-  IconAlertTriangle, IconBrain, IconDatabase, IconFolders, IconLayoutGrid, IconMessageChatbot, IconMoon, IconScale, IconSun,
+  IconAlertTriangle, IconBrain, IconDatabase, IconEye, IconFolders, IconLayoutGrid, IconMessageChatbot, IconMoon, IconScale, IconSun,
   IconTargetArrow,
 } from '@tabler/icons-react';
 import { useI18n, type I18nKey } from './i18n';
@@ -18,12 +18,14 @@ import ComparePage from './pages/ComparePage';
 import GroupsPage from './pages/GroupsPage';
 import ProjectsPage from './pages/ProjectsPage';
 import InferencePage from './pages/InferencePage';
+import InsidePage from './pages/InsidePage';
 
-type Page = 'projects' | 'inference' | 'data' | 'train' | 'models' | 'groups' | 'compare';
+type Page = 'projects' | 'inference' | 'inside' | 'data' | 'train' | 'models' | 'groups' | 'compare';
 
 // Páginas según el tipo de proyecto: ML clásico (tablas) o modelo de lenguaje.
 const LLM_PAGES: { key: Page; label: I18nKey; icon: typeof IconDatabase }[] = [
   { key: 'inference', label: 'nav.inference', icon: IconMessageChatbot },
+  { key: 'inside', label: 'nav.inside', icon: IconEye },
 ];
 const CLASSIC_PAGES: { key: Page; label: I18nKey; icon: typeof IconDatabase }[] = [
   { key: 'data', label: 'nav.data', icon: IconDatabase },
@@ -141,6 +143,7 @@ export default function App() {
             onOpen={(p) => { openProject(p.slug); go(p.kind === 'llm' ? 'inference' : 'data'); }} />
         )}
         {page === 'inference' && project?.kind === 'llm' && <InferencePage project={project} />}
+        {page === 'inside' && project?.kind === 'llm' && <InsidePage project={project} />}
         {page === 'data' && <DatasetsPage />}
         {page === 'train' && <TrainPage />}
         {page === 'models' && <ModelsPage />}

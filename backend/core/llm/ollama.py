@@ -76,6 +76,22 @@ class Ollama:
         if res.status_code != 200:
             raise CoreError("ollama_error", res.text, status=502)
 
+    def unload(self, model: str) -> None:
+        """Saca el modelo de la GPU (keep_alive=0). Se vuelve a cargar solo al usarlo."""
+        try:
+            self._client.post("/api/generate", json={"model": model, "keep_alive": 0})
+        except httpx.HTTPError:
+            pass
+
+    def unload_all(self) -> list[str]:
+        try:
+            names = [m["name"] for m in self.running()]
+        except CoreError:
+            return []
+        for n in names:
+            self.unload(n)
+        return names
+
     # ------------------------------------------------------------ generación
     def chat_stream(self, model: str, messages: list[dict], options: dict[str, Any] | None = None,
                     think: bool | None = None) -> Iterator[dict]:

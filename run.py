@@ -6,6 +6,7 @@
     python3 run.py setup    solo instala dependencias
     python3 run.py nuevo "Nombre" [--llm] [--objetivo "..."]   crea un proyecto
     python3 run.py proyectos                                   lista los proyectos
+    python3 run.py setup-viz    instala lo opcional para «Ver por dentro» (PyTorch, ~3 GB)
 
 Solo usa la biblioteca estándar de Python, así que funciona en Linux, macOS
 y Windows sin bash.
@@ -325,12 +326,17 @@ def main() -> None:
     elif cmd == "test":
         setup_backend()
         sys.exit(subprocess.run([str(VENV_PY), "-m", "pytest", *sys.argv[2:]], cwd=BACKEND).returncode)
+    elif cmd == "setup-viz":
+        setup_backend()
+        say("Instalando PyTorch y transformers para «Ver por dentro» (unos 3 GB, solo una vez)...")
+        req = BACKEND / "requirements-viz.txt"
+        sys.exit(subprocess.run([str(VENV_PY), "-m", "pip", "install", "-r", str(req)]).returncode)
     elif cmd == "nuevo":
         new_project(sys.argv[2:])
     elif cmd == "proyectos":
         list_projects()
     else:
-        fail(f"Comando desconocido: {cmd}. Usa: start | setup | test | nuevo | proyectos")
+        fail(f"Comando desconocido: {cmd}. Usa: start | setup | test | nuevo | proyectos | setup-viz")
 
 
 if __name__ == "__main__":

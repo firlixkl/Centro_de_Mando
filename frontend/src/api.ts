@@ -594,3 +594,65 @@ export async function chatStream(
     }
   }
 }
+
+// ------------------------------------------------------------ ver por dentro
+
+export interface VizStatus {
+  installed: boolean;
+  reason: string | null;
+  default_model: string;
+  state: 'idle' | 'loading' | 'ready' | 'error';
+  model: string | null;
+  error?: string | null;
+  load_seconds?: number | null;
+  device?: string | null;
+  layers?: number;
+  hidden?: number;
+  heads?: number;
+  intermediate?: number;
+  parameters?: number;
+}
+
+export interface VizToken { text: string; answer: boolean }
+export interface VizNeuron {
+  layer: number;
+  neuron: number;
+  relative: number;
+  mean_abs: number;
+  top_tokens: { text: string; value: number; answer: boolean }[];
+}
+export interface VizAnalysis {
+  model: string;
+  prompt: string;
+  answer: string;
+  generate_ms: number;
+  n_prompt: number;
+  n_tokens: number;
+  shown_from: number;
+  tokens: VizToken[];
+  layers: number;
+  heads: number;
+  layer_change: number[][];
+  mlp_activity: number[][];
+  top_neurons: VizNeuron[];
+  logit_lens: { layer: number; top: { text: string; p: number }[] }[];
+  head_entropy: number[][];
+  attention: number[][];
+  attention_layer: number;
+}
+export interface VizPoint { id: string; label: string; category: string; x: number; y: number; z: number }
+
+export const vizApi = {
+  status: () => request<VizStatus>('/viz/status'),
+  load: (model: string) => request<VizStatus>('/viz/load', json('POST', { model })),
+  unload: () => request<VizStatus>('/viz/unload', { method: 'POST' }),
+  analyze: (slug: string, prompt: string, maxNewTokens: number, useSystem: boolean) =>
+    request<VizAnalysis>(`/projects/${slug}/viz/analyze`,
+      json('POST', { prompt, max_new_tokens: maxNewTokens, use_system: useSystem })),
+  attention: (layer: number, head: number | null) =>
+    request<{ layer: number; head: number | null; matrix: number[][] }>(
+      `/viz/attention?layer=${layer}${head == null ? '' : `&head=${head}`}`),
+  projection: (slug: string, extra: string[]) =>
+    request<{ layer: number; explained: number[]; points: VizPoint[] }>(
+      `/projects/${slug}/viz/projection`, json('POST', { extra })),
+};
