@@ -171,25 +171,35 @@ def ollama_up() -> bool:
         return False
 
 
-def llm_models() -> list[str]:
-    """Modelos que usan los proyectos de modelo de lenguaje (config/llm.json)."""
+def llm_models() -> tuple[list[str], list[str]]:
+    """Modelos que usan los proyectos de modelo de lenguaje (config/llm.json):
+    los que responden y los de embeddings de los proyectos que usan el RAG o
+    tienen documentos en `conocimiento/` para usarlo."""
     import json
-    models = []
+    models: list[str] = []
+    embed: list[str] = []
     for cfg in sorted((ROOT / "proyectos").glob("*/config/llm.json")):
         try:
-            model = json.loads(cfg.read_text(encoding="utf-8")).get("model")
+            raw = json.loads(cfg.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        model = raw.get("model")
         if model and model not in models:
             models.append(model)
-    return models
+        em = raw.get("embed_model") or "qwen3-embedding:0.6b"
+        docs = cfg.parent.parent / "conocimiento"
+        has_docs = docs.is_dir() and any(f.suffix in (".md", ".txt") for f in docs.iterdir())
+        if (raw.get("rag_enabled") or has_docs) and em not in embed:
+            embed.append(em)
+    return models, embed
 
 
 def prepare_llm() -> None:
     """Deja listo lo que necesitan los proyectos de modelo de lenguaje:
-    Ollama en marcha, sus modelos descargados y el primero ya cargado en la GPU.
+    Ollama en marcha, sus modelos (y los de embeddings del RAG) descargados y el
+    primero ya cargado en la GPU.
     Si algo falla se avisa, pero el resto de Centro de mando arranca igual."""
-    models = llm_models()
+    models, embed = llm_models()
     if not models:
         return
     exe = shutil.which("ollama")
@@ -198,22 +208,22 @@ def prepare_llm() -> None:
             say("Aviso: no encuentro Ollama, así que los proyectos de modelo de lenguaje no podrán responder.\n"
                 "         Instálalo con: curl -fsSL https://ollama.com/install.sh | sh")
             return
-        say("Ollama no está en marcha: lo arranco (registro en data/ollama.log).")
-        (ROOT / "data").mkdir(exist_ok=True)
-        log = open(ROOT / "data" / "ollama.log", "a")
-        subprocess.Popen([exe, "serve"], stdout=log, stderr=log, start_new_session=not IS_WINDOWS)
-        for _ in range(60):
-            if ollama_up():
-                break
-            time.sleep(0.5)
-        else:
-            say("Aviso: Ollama no ha arrancado. Mira data/ollama.log.")
+        # Mismo código que el botón «Encender» de la web: si Ollama es un servicio del
+        # sistema se arranca con systemctl (lanzar «ollama serve» a mano no vería sus modelos).
+        sys.path.insert(0, str(BACKEND))
+        from core.errors import CoreError
+        from core.llm.service import start_ollama
+        say("Ollama no está en marcha: lo arranco.")
+        try:
+            start_ollama(ollama_up, ROOT / "data", wait_s=30)
+        except CoreError as exc:
+            say(f"Aviso: Ollama no ha arrancado: {exc.message}")
             return
     try:
         have = {m["name"] for m in ollama_get("/api/tags").get("models", [])}
     except (OSError, ValueError):
         have = set()
-    for model in models:
+    for model in models + [e for e in embed if e not in models]:
         if model not in have and f"{model}:latest" not in have:
             if exe is None:
                 say(f"Aviso: falta el modelo {model} y no tengo el comando ollama para descargarlo.")

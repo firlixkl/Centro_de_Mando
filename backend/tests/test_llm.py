@@ -256,3 +256,66 @@ def test_several_bench_sets(client, tmp_path):
     assert client.get("/api/projects/pentest/llm/bench").json()["runs"][0]["set"] == "owasp"
     assert client.get("/api/projects/pentest/llm/bench?set=../x").json()["code"] == "invalid_bench"
     assert client.get("/api/projects/pentest/llm/bench?set=nope").status_code == 404
+
+
+def test_patch_config_changes_only_the_sent_fields(client):
+    """Configuración y Conocimiento guardan por separado: uno no deshace lo del otro."""
+    url = "/api/projects/pentest/llm/config"
+    assert client.patch(url, json={"rag_enabled": True}).json()["rag_enabled"] is True
+    out = client.patch(url, json={"temperature": 0.2, "model": "otro:1b"}).json()
+    assert out["rag_enabled"] is True and out["temperature"] == 0.2 and out["model"] == "otro:1b"
+    assert client.patch(url, json={"temperatura": 1}).json()["code"] == "invalid_param"
+    assert client.patch(url, json={"temperature": 9}).status_code == 400
+    assert client.get(url).json()["temperature"] == 0.2
+
+
+def test_bench_errors_name_the_right_file(tmp_path):
+    (tmp_path / "pruebas").mkdir()
+    (tmp_path / "pruebas" / "owasp.jsonl").write_text("{roto\n", encoding="utf-8")
+    with pytest.raises(CoreError) as e:
+        bench.load_questions(tmp_path, "owasp")
+    assert "owasp.jsonl" in e.value.message
+
+
+def test_start_ollama_paths(tmp_path):
+    """Encender Ollama: ya encendido, con el servicio del sistema y sin permiso."""
+    import subprocess
+    from core.llm import service
+    calls = []
+
+    def runner(ok_cmds):
+        def run(cmd, timeout):
+            calls.append(cmd)
+            rc = 0 if cmd[0] in ok_cmds else 1
+            return subprocess.CompletedProcess(cmd, rc, "", "Access denied")
+        return run
+
+    assert service.start_ollama(lambda: True, tmp_path)["method"] == "already_running"
+
+    state = {"up": False}
+    def up():
+        return state["up"] or bool(calls)   # se enciende en cuanto se lanza algo
+    out = service.start_ollama(up, tmp_path, run=runner({"systemctl"}), unit=True, wait_s=1)
+    assert out == {"started": True, "method": "systemctl"}
+    assert calls[0][:3] == ["systemctl", "--no-ask-password", "start"]
+
+    calls.clear()
+    with pytest.raises(CoreError) as e:
+        service.start_ollama(lambda: False, tmp_path, run=runner(set()), unit=True, wait_s=0.1)
+    assert e.value.code == "ollama_start_failed" and "polkit" in e.value.message
+
+
+def test_system_prompt_library(client):
+    url = "/api/projects/pentest/llm/prompts"
+    builtin = client.get(url).json()
+    ids = [p["id"] for p in builtin]
+    assert {"directo", "copiloto-pentesting", "sin-inventar", "ninguno"} <= set(ids) and all(p["builtin"] for p in builtin)
+    saved = client.post(url, json={"name": "Mi prompt", "text": "Sé breve."}).json()
+    assert saved == {**saved, "id": "mi-prompt", "builtin": False}
+    client.post(url, json={"name": "Mi prompt", "text": "Sé muy breve."})   # mismo nombre: se reemplaza
+    mine = [p for p in client.get(url).json() if not p["builtin"]]
+    assert len(mine) == 1 and mine[0]["text"] == "Sé muy breve."
+    assert client.post(url, json={"name": "Directo", "text": "x"}).status_code == 409
+    assert client.delete(f"{url}/directo").status_code == 400
+    assert client.delete(f"{url}/mi-prompt").json() == {"ok": True}
+    assert client.delete(f"{url}/mi-prompt").status_code == 404

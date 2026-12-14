@@ -69,16 +69,16 @@ def load_questions(project_dir: Path, name: str = DEFAULT_SET) -> list[dict]:
         try:
             q = json.loads(line)
         except json.JSONDecodeError as exc:
-            raise CoreError("invalid_bench", f"Line {n} of preguntas.jsonl is not valid JSON") from exc
+            raise CoreError("invalid_bench", f"Line {n} of {name}.jsonl is not valid JSON") from exc
         if not isinstance(q.get("question"), str):
-            raise CoreError("invalid_bench", f"Line {n} of preguntas.jsonl has no question")
+            raise CoreError("invalid_bench", f"Line {n} of {name}.jsonl has no question")
         for key in ("command", "forbid"):
             for pattern in q.get(key, []):
                 try:
                     re.compile(pattern)
                 except re.error as exc:
                     raise CoreError("invalid_bench",
-                                    f"Line {n} of preguntas.jsonl: bad regex in {key}: {pattern}") from exc
+                                    f"Line {n} of {name}.jsonl: bad regex in {key}: {pattern}") from exc
         questions.append({"id": str(q.get("id", n)), "question": q["question"],
                           "category": str(q.get("category", "general")),
                           "expect": [str(w) for w in q.get("expect", [])],

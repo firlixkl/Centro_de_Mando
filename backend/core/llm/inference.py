@@ -24,7 +24,7 @@ from ..errors import CoreError
 from .config import LLMConfig
 from .gpu import gpu_status
 from .ollama import Ollama
-from .rag import context_block
+from .rag import with_context
 
 NS = 1e9  # Ollama da los tiempos en nanosegundos
 ROLES = ("user", "assistant")
@@ -88,8 +88,9 @@ class ThinkSplitter:
         return [(kind, text)]
 
 
-def build_messages(cfg: LLMConfig, history: list[dict], context: str = "") -> list[dict]:
-    """Prompt completo: el de sistema (+ fragmentos del RAG) delante y luego la conversación."""
+def build_messages(cfg: LLMConfig, history: list[dict], fragments: list[dict] | None = None) -> list[dict]:
+    """Prompt completo: el de sistema delante y luego la conversación. Los fragmentos
+    del RAG, si los hay, van dentro de la última pregunta (ver `rag.with_context`)."""
     msgs = []
     for m in history:
         if m.get("role") not in ROLES or not isinstance(m.get("content"), str):
@@ -97,7 +98,9 @@ def build_messages(cfg: LLMConfig, history: list[dict], context: str = "") -> li
         msgs.append({"role": m["role"], "content": m["content"]})
     if not msgs or msgs[-1]["role"] != "user" or not msgs[-1]["content"].strip():
         raise CoreError("invalid_messages", "The last message must be a non-empty user message")
-    system_text = (cfg.system.strip() + context).strip()
+    if fragments:
+        msgs[-1] = {"role": "user", "content": with_context(msgs[-1]["content"], fragments)}
+    system_text = cfg.system.strip()
     system = [{"role": "system", "content": system_text}] if system_text else []
     return system + msgs
 
@@ -144,7 +147,7 @@ def chat(client: Ollama, cfg: LLMConfig, history: list[dict], log_dir: Path | No
         fragments = retrieve(history[-1]["content"])
         yield {"type": "rag", "fragments": fragments,
                "ms": round((time.perf_counter() - t0) * 1000, 1)}
-    messages = build_messages(cfg, history, context_block(fragments) if fragments else "")
+    messages = build_messages(cfg, history, fragments)
     gpu_before = gpu()
     yield {"type": "prompt", "model": cfg.model, "messages": messages, "options": cfg.options(),
            "think": cfg.think}

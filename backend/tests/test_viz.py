@@ -76,8 +76,19 @@ def test_api_status_analyze_and_projection(tmp_path, engine):
     assert client.get("/api/viz/attention?layer=1").json()["layer"] == 1
     assert client.get("/api/viz/attention?layer=99").json()["code"] == "invalid_param"
 
+    assert r.json()["rag"] == []   # sin pedir el RAG no se añade nada
+    r = client.post("/api/projects/pentest/viz/analyze", json={"prompt": "hola", "max_new_tokens": 2,
+                                                                "use_rag": True})
+    assert r.status_code == 200 and r.json()["rag"] == []   # RAG apagado en el proyecto
+
     p = client.post("/api/projects/pentest/viz/projection", json={"extra": ["tres"]}).json()
     assert len(p["points"]) == 3 and {pt["category"] for pt in p["points"]} == {"a", "b", "tus preguntas"}
+
+    # Las preguntas de los demás bancos también salen, con el nombre del banco delante.
+    (tmp_path / "proyectos/pentest/pruebas/owasp.jsonl").write_text(
+        '{"question": "cuatro", "category": "c"}\n{"question": "uno", "category": "a"}\n', encoding="utf-8")
+    p = client.post("/api/projects/pentest/viz/projection", json={}).json()
+    assert {pt["category"] for pt in p["points"]} == {"a", "b", "owasp · c"} and len(p["points"]) == 3
 
 
 def test_prompt_too_long_is_refused(engine):

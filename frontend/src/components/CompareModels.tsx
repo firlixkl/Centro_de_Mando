@@ -6,7 +6,7 @@ import {
 } from '@mantine/core';
 import { IconArrowsLeftRight } from '@tabler/icons-react';
 import {
-  chatStream, projectsApi, shortModel, type BenchRun, type ChatStats, type LlmModel, type Project,
+  canChat, chatStream, projectsApi, shortModel, type BenchRun, type ChatStats, type LlmModel, type Project,
 } from '../api';
 import { useI18n } from '../i18n';
 
@@ -49,13 +49,17 @@ export default function CompareModels({ project }: { project: Project }) {
   useEffect(() => {
     Promise.all([projectsApi.models(), projectsApi.config(project.slug), projectsApi.bench(project.slug)])
       .then(([ms, cfg, bench]) => {
-        setModels(ms);
+        const chat = ms.filter(canChat);   // los de embeddings no saben responder
+        setModels(chat);
         setA(cfg.model);
-        setB(ms.find((m) => m.name !== cfg.model)?.name ?? null);
+        setB(chat.find((m) => m.name !== cfg.model)?.name ?? null);
         setRuns(bench.runs);
-        // Por defecto: la última pasada de cada uno de los dos modelos más recientes.
+        // Por defecto: la última pasada y otra del MISMO banco (si no, la comparación no vale),
+        // a ser posible de otro modelo o con el RAG cambiado.
         const first = bench.runs[0];
-        const other = bench.runs.find((r) => first && r.config.model !== first.config.model) ?? bench.runs[1];
+        const same = bench.runs.slice(1).filter((r) => first && (r.set ?? 'preguntas') === (first.set ?? 'preguntas'));
+        const other = same.find((r) => r.config.model !== first.config.model
+          || !!r.config.rag_enabled !== !!first.config.rag_enabled) ?? same[0] ?? bench.runs[1];
         setRa(first?.file ?? null);
         setRb(other?.file ?? null);
       })
@@ -130,6 +134,11 @@ export default function CompareModels({ project }: { project: Project }) {
               <Select label="A" data={runOptions} value={ra} onChange={setRa} />
               <Select label="B" data={runOptions} value={rb} onChange={setRb} />
             </SimpleGrid>
+            {runA && runB && (runA.set ?? 'preguntas') !== (runB.set ?? 'preguntas') && (
+              <Text size="sm" c="orange" mb="sm">
+                {t('compare.differentSets', { a: runA.set ?? 'preguntas', b: runB.set ?? 'preguntas' })}
+              </Text>
+            )}
             {runA && runB && (
               <Table>
                 <Table.Thead>

@@ -476,8 +476,23 @@ export interface LlmModel {
   capabilities: string[];
 }
 
+/** ¿Sirve para chatear? (los de embeddings solo convierten texto en vectores). Sin datos: se supone que sí. */
+export const canChat = (m: LlmModel) => m.capabilities.length === 0 || m.capabilities.includes('completion');
+/** ¿Es un modelo de embeddings (para el RAG)? */
+export const canEmbed = (m: LlmModel) => m.capabilities.includes('embedding');
+
 /** «hf.co/usuario/Modelo_GGUF:Q4_K_M» -> «Modelo_GGUF:Q4_K_M» (los de Hugging Face tienen nombres larguísimos). */
 export const shortModel = (name: string) => (name.startsWith('hf.co/') ? name.split('/').slice(2).join('/') : name);
+
+/** Plantilla de prompt de sistema (de serie o guardada en el proyecto). */
+export interface SystemPrompt {
+  id: string;
+  name: string;
+  description: string;
+  best_for: string;
+  text: string;
+  builtin: boolean;
+}
 
 export interface LlmConfig {
   model: string;
@@ -580,10 +595,20 @@ export const projectsApi = {
   create: (name: string, goal: string, kind: ProjectKind) =>
     request<Project>('/projects', json('POST', { name, goal, kind })),
   status: () => request<LlmStatus>('/llm/status'),
+  /** Enciende Ollama (servicio del sistema o `ollama serve`). */
+  startOllama: () => request<{ started: boolean; method: string }>('/llm/start', { method: 'POST' }),
   models: () => request<LlmModel[]>('/llm/models'),
   config: (slug: string) => request<LlmConfig>(`/projects/${slug}/llm/config`),
   saveConfig: (slug: string, cfg: LlmConfig) =>
     request<LlmConfig>(`/projects/${slug}/llm/config`, json('PUT', cfg)),
+  prompts: (slug: string) => request<SystemPrompt[]>(`/projects/${slug}/llm/prompts`),
+  savePrompt: (slug: string, name: string, text: string, description = '') =>
+    request<SystemPrompt>(`/projects/${slug}/llm/prompts`, json('POST', { name, text, description })),
+  deletePrompt: (slug: string, id: string) =>
+    request<{ ok: boolean }>(`/projects/${slug}/llm/prompts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** Cambia solo los campos enviados: así dos pestañas no se pisan con copias viejas. */
+  patchConfig: (slug: string, patch: Partial<LlmConfig>) =>
+    request<LlmConfig>(`/projects/${slug}/llm/config`, json('PATCH', patch)),
   bench: (slug: string, set = 'preguntas') => request<{ set: string; sets: string[]; questions: BenchQuestion[]; runs: BenchRun[] }>(
     `/projects/${slug}/llm/bench?set=${encodeURIComponent(set)}`),
   runBench: (slug: string, set = 'preguntas') =>
@@ -644,6 +669,8 @@ export interface VizNeuron {
 }
 export interface VizAnalysis {
   model: string;
+  /** Fragmentos del RAG añadidos al prompt (si se pidió usar el RAG). */
+  rag?: RagFragment[];
   prompt: string;
   answer: string;
   generate_ms: number;
@@ -667,9 +694,9 @@ export const vizApi = {
   status: () => request<VizStatus>('/viz/status'),
   load: (model: string) => request<VizStatus>('/viz/load', json('POST', { model })),
   unload: () => request<VizStatus>('/viz/unload', { method: 'POST' }),
-  analyze: (slug: string, prompt: string, maxNewTokens: number, useSystem: boolean) =>
+  analyze: (slug: string, prompt: string, maxNewTokens: number, useSystem: boolean, useRag = false) =>
     request<VizAnalysis>(`/projects/${slug}/viz/analyze`,
-      json('POST', { prompt, max_new_tokens: maxNewTokens, use_system: useSystem })),
+      json('POST', { prompt, max_new_tokens: maxNewTokens, use_system: useSystem, use_rag: useRag })),
   attention: (layer: number, head: number | null) =>
     request<{ layer: number; head: number | null; matrix: number[][] }>(
       `/viz/attention?layer=${layer}${head == null ? '' : `&head=${head}`}`),

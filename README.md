@@ -582,6 +582,45 @@ Código: `backend/core/viz/` y `frontend/src/pages/InsidePage.tsx`.
 Cada proyecto de modelo de lenguaje tiene `conocimiento/` con documentos `.md`/`.txt`. En la pestaña
 **Conocimiento (RAG)** se suben, se indexan (trozos de ~900 caracteres convertidos en vectores con
 `qwen3-embedding:0.6b` de Ollama, guardados en `data/rag/`) y se prueba la búsqueda. Con «Usar RAG»
-activo, cada pregunta recibe los fragmentos más parecidos en el prompt de sistema y el chat enseña
+activo, cada pregunta lleva delante los fragmentos más parecidos (como notas de apoyo, con la instrucción de responder con sus palabras) y el chat enseña
 cuáles ha usado; el banco de preguntas también los usa, para medir si mejora.
 Código: `backend/core/llm/rag.py`.
+
+### Plantillas de prompt de sistema
+
+En **Inferencia → Configuración**, el desplegable «Plantilla de prompt de sistema» copia una plantilla al
+prompt de sistema (luego se pulsa Guardar). Hay plantillas de serie (directo, copiloto breve para modelos
+de ~1B, copiloto completo, sin inventar, conciso, solo comandos, alcance estricto para los abliterated,
+profesor y con documentos para el RAG), cada una con para qué sirve y con qué modelos va mejor. Las tuyas
+se guardan con «Guardar como plantilla» en `proyectos/<p>/config/prompts.json`.
+Código: `backend/core/llm/prompts.py`.
+
+### Ollama: encenderlo desde la web
+
+Si Ollama está apagado, en **Inferencia** aparece el botón **Ollama apagado · Encender**. Hace lo mismo que
+`run.py` al arrancar:
+
+- Si Ollama está instalado como servicio del sistema (`ollama.service`, lo que crea el instalador oficial
+  de Linux), lo arranca con `systemctl start ollama`. No lanza `ollama serve` a mano, porque correría con tu
+  usuario y no vería los modelos, que están en `/usr/share/ollama`.
+- Si no hay servicio, lanza `ollama serve` en segundo plano (registro en `data/ollama.log`).
+
+Arrancar un servicio del sistema pide contraseña. Si tienes escritorio, sale la ventana de contraseña
+(`pkexec`). Para que no la pida nunca, permite a tu usuario arrancar solo ese servicio con una regla de
+polkit (cambia `TU_USUARIO`):
+
+```bash
+sudo tee /etc/polkit-1/rules.d/50-ollama.rules >/dev/null <<'RULE'
+polkit.addRule(function (action, subject) {
+  if (action.id == "org.freedesktop.systemd1.manage-units" &&
+      action.lookup("unit") == "ollama.service" &&
+      ["start", "restart"].indexOf(action.lookup("verb")) >= 0 &&
+      subject.user == "TU_USUARIO") {
+    return polkit.Result.YES;
+  }
+});
+RULE
+```
+
+Si la web dice **«API sin respuesta»**, lo que está parado no es Ollama sino el propio centro de mando:
+vuelve a arrancarlo con `python3 run.py`.

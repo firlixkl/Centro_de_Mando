@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Accordion, Alert, Badge, Button, Card, Code, Grid, Group, NumberInput, Paper, Progress, ScrollArea,
-  Select, SimpleGrid, Slider, Stack, Switch, Table, Tabs, Text, Textarea, Title, Tooltip,
+  Select, SimpleGrid, Slider, Stack, Switch, Table, Tabs, Text, TextInput, Textarea, Title, Tooltip,
 } from '@mantine/core';
 import {
   IconAlertTriangle, IconInfoCircle, IconPlayerPlay, IconPlayerStop, IconSend, IconTrash,
 } from '@tabler/icons-react';
 import {
-  ApiError, chatStream, projectsApi, shortModel, type BenchQuestion, type BenchStatus, type BenchRun, type ChatEvent, type ChatMessage,
-  type ChatStats, type GpuStatus, type LlmConfig, type LlmModel, type LlmStatus, type Project, type RagFragment,
+  ApiError, canChat, chatStream, projectsApi, shortModel, type BenchQuestion, type BenchStatus, type BenchRun, type ChatEvent, type ChatMessage,
+  type ChatStats, type GpuStatus, type LlmConfig, type SystemPrompt, type LlmModel, type LlmStatus, type Project, type RagFragment,
 } from '../api';
 import { useI18n, type I18nKey } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
@@ -404,20 +404,48 @@ function BenchTab({ project }: { project: Project }) {
 function ConfigTab({ project, onSaved }: { project: Project; onSaved: () => void }) {
   const { t, errorText } = useI18n();
   const [cfg, setCfg] = useState<LlmConfig | null>(null);
+  const [library, setLibrary] = useState<SystemPrompt[]>([]);
+  const [newName, setNewName] = useState<string | null>(null);   // null = sin abrir «Guardar como plantilla»
+  const loadLibrary = () => projectsApi.prompts(project.slug).then(setLibrary).catch(() => setLibrary([]));
   const [models, setModels] = useState<LlmModel[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     projectsApi.config(project.slug).then(setCfg).catch((e) => notifyError(t('common.error'), errorText(e)));
     projectsApi.models().then(setModels).catch(() => setModels([]));
+    loadLibrary();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.slug]);
 
   if (!cfg) return null;
+  // Plantilla cuyo texto coincide con el prompt actual (si lo has retocado, ninguna).
+  const current = library.find((p) => p.text.trim() === cfg.system.trim()) ?? null;
+  const libraryData = [
+    { group: t('llm.prompts.builtin'), items: library.filter((p) => p.builtin).map((p) => ({ value: p.id, label: p.name })) },
+    { group: t('llm.prompts.mine'), items: library.filter((p) => !p.builtin).map((p) => ({ value: p.id, label: p.name })) },
+  ].filter((g) => g.items.length);
+  const saveAsTemplate = async () => {
+    if (!newName?.trim()) return;
+    try {
+      await projectsApi.savePrompt(project.slug, newName.trim(), cfg.system);
+      notifyOk(t('llm.prompts.saved'));
+      setNewName(null);
+      loadLibrary();
+    } catch (e) { notifyError(t('common.error'), errorText(e)); }
+  };
+  const deleteTemplate = async (id: string) => {
+    try {
+      await projectsApi.deletePrompt(project.slug, id);
+      loadLibrary();
+    } catch (e) { notifyError(t('common.error'), errorText(e)); }
+  };
   const save = async () => {
     setSaving(true);
     try {
-      setCfg(await projectsApi.saveConfig(project.slug, cfg));
+      // Solo los campos de esta pestaña: los del RAG se guardan en Conocimiento.
+      const { model, system, temperature, num_ctx, think, num_predict, repeat_penalty } = cfg;
+      setCfg(await projectsApi.patchConfig(project.slug,
+        { model, system, temperature, num_ctx, think, num_predict, repeat_penalty }));
       notifyOk(t('llm.config.saved'));
       onSaved();
     } catch (e) {
@@ -426,7 +454,7 @@ function ConfigTab({ project, onSaved }: { project: Project; onSaved: () => void
       setSaving(false);
     }
   };
-  const options = models.map((m) => ({
+  const options = models.filter(canChat).map((m) => ({
     value: m.name, label: `${shortModel(m.name)} · ${m.parameter_size ?? '?'} · ${m.quantization ?? ''} · ${gb(m.size)}`,
   }));
   if (!options.some((o) => o.value === cfg.model)) options.unshift({ value: cfg.model, label: cfg.model });
@@ -445,8 +473,39 @@ function ConfigTab({ project, onSaved }: { project: Project; onSaved: () => void
             const thinks = !m || m.capabilities.length === 0 || m.capabilities.includes('thinking');
             setCfg({ ...cfg, model: v, think: thinks ? cfg.think : false });
           }} />
+        <div>
+          <Select label={t('llm.prompts.label')} description={t('llm.prompts.help')} data={libraryData}
+            value={current?.id ?? null} placeholder={t('llm.prompts.custom')} searchable
+            onChange={(id) => { const p = library.find((x) => x.id === id); if (p) setCfg({ ...cfg, system: p.text }); }} />
+          {current && (
+            <Text size="xs" c="dimmed" mt={4}>
+              {current.description}{current.best_for ? ` · ${t('llm.prompts.bestFor')}: ${current.best_for}` : ''}
+            </Text>
+          )}
+        </div>
         <Textarea label={t('llm.config.system')} description={t('llm.config.systemHelp')} autosize minRows={4}
           value={cfg.system} onChange={(e) => setCfg({ ...cfg, system: e.currentTarget.value })} />
+        <Group gap="xs" mt={-8}>
+          {newName === null ? (
+            <Button size="compact-xs" variant="default" disabled={!cfg.system.trim()} onClick={() => setNewName('')}>
+              {t('llm.prompts.saveAs')}
+            </Button>
+          ) : (
+            <>
+              <TextInput size="xs" placeholder={t('llm.prompts.name')} value={newName} autoFocus
+                onChange={(e) => setNewName(e.currentTarget.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') saveAsTemplate(); if (e.key === 'Escape') setNewName(null); }} />
+              <Button size="compact-xs" onClick={saveAsTemplate} disabled={!newName.trim()}>{t('common.save')}</Button>
+              <Button size="compact-xs" variant="subtle" onClick={() => setNewName(null)}>{t('llm.prompts.cancel')}</Button>
+            </>
+          )}
+          {current && !current.builtin && (
+            <Button size="compact-xs" variant="subtle" color="red" onClick={() => deleteTemplate(current.id)}>
+              {t('llm.prompts.delete')}
+            </Button>
+          )}
+          <Text size="xs" c="dimmed">{t('llm.prompts.remember')}</Text>
+        </Group>
         <div>
           <Text size="sm" fw={500}>{t('llm.config.temperature')}: {cfg.temperature}</Text>
           <Text size="xs" c="dimmed" mb={6}>{t('llm.config.temperatureHelp')}</Text>
@@ -481,17 +540,35 @@ function ConfigTab({ project, onSaved }: { project: Project; onSaved: () => void
 
 // ------------------------------------------------------------------ página
 export default function InferencePage({ project }: { project: Project }) {
-  const { t } = useI18n();
+  const { t, errorText } = useI18n();
   const [status, setStatus] = useState<LlmStatus | null>(null);
   const [model, setModel] = useState<string>('');
+  // Si falla la propia API (no Ollama), hay que decirlo: si no, parece que Ollama está apagado.
+  const [apiDown, setApiDown] = useState(false);
+  const [starting, setStarting] = useState(false);
 
+  const poll = () => projectsApi.status()
+    .then((s) => { setStatus(s); setApiDown(false); })
+    .catch(() => { setStatus(null); setApiDown(true); });
   const refresh = () => {
-    projectsApi.status().then(setStatus).catch(() => setStatus(null));
+    poll();
     projectsApi.config(project.slug).then((c) => setModel(c.model)).catch(() => undefined);
+  };
+  const startOllama = async () => {
+    setStarting(true);
+    try {
+      await projectsApi.startOllama();
+      notifyOk(t('llm.startedOk'));
+      refresh();
+    } catch (e) {
+      notifyError(t('llm.startFailed'), errorText(e));
+    } finally {
+      setStarting(false);
+    }
   };
   useEffect(() => {
     refresh();
-    const id = window.setInterval(() => projectsApi.status().then(setStatus).catch(() => undefined), 4000);
+    const id = window.setInterval(poll, 4000);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.slug]);
@@ -505,14 +582,29 @@ export default function InferencePage({ project }: { project: Project }) {
         </div>
         <Group gap="xs">
           {model && <Badge size="lg" variant="light" color="grape" title={model}>{shortModel(model)}</Badge>}
-          <Badge size="lg" variant="dot" color={status?.ok ? 'teal' : 'red'}>
-            Ollama {status?.ok ? status.version : t('llm.off')}
-          </Badge>
+          {status?.ok ? (
+            <Badge size="lg" variant="dot" color="teal">Ollama {status.version}</Badge>
+          ) : apiDown ? (
+            <Badge size="lg" variant="dot" color="red">{t('llm.apiDownBadge')}</Badge>
+          ) : (
+            <Tooltip label={t('llm.startHelp')}>
+              <Button size="xs" color="red" variant="light" loading={starting} disabled={!status} onClick={startOllama}>
+                Ollama {t('llm.off')} · {t('llm.start')}
+              </Button>
+            </Tooltip>
+          )}
         </Group>
       </Group>
+      {apiDown && (
+        <Alert color="red" icon={<IconAlertTriangle size={18} />} title={t('llm.apiDownTitle')}>
+          {t('llm.apiDownHelp')} <Code>python3 run.py</Code>
+        </Alert>
+      )}
       {status && !status.ok && (
         <Alert color="red" icon={<IconAlertTriangle size={18} />} title={t('llm.offTitle')}>
-          {t('llm.offHelp')} <Code>ollama serve</Code> · {status.error}
+          {t('llm.offHelp')}
+          <Button size="xs" color="red" ml="sm" loading={starting} onClick={startOllama}>{t('llm.start')}</Button>
+          <Text size="xs" mt={6}>{status.error}</Text>
         </Alert>
       )}
       <Tabs defaultValue="chat" keepMounted>

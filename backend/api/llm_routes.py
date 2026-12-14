@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from core import CoreError
-from core.llm import LLMConfig, Ollama, bench, inference, load_config, rag, save_config
+from core.llm import LLMConfig, Ollama, bench, inference, load_config, prompts, rag, save_config, service, update_config
 from core.llm.gpu import gpu_status
 from core.projects import Projects
 
@@ -28,7 +28,13 @@ class ProjectBody(BaseModel):
 
 class SearchBody(BaseModel):
     query: str
-    k: int | None = None
+    k: int | None = Field(None, ge=1, le=12)
+
+
+class PromptBody(BaseModel):
+    name: str
+    text: str
+    description: str = ""
 
 
 class ChatBody(BaseModel):
@@ -74,6 +80,17 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
             out.update(ok=False, error=exc.message, loaded=[])
         return out
 
+    @r.post("/llm/start")
+    def start_ollama():
+        """Enciende Ollama (el botón «Ollama apagado» de la interfaz)."""
+        def up() -> bool:
+            try:
+                client.version()
+                return True
+            except CoreError:
+                return False
+        return service.start_ollama(up, projects.general_data)
+
     @r.get("/llm/models")
     def list_models():
         return client.models()
@@ -86,6 +103,25 @@ def llm_router(projects: Projects, client: Ollama | None = None) -> APIRouter:
     @r.put("/projects/{slug}/llm/config")
     def put_config(slug: str, body: dict[str, Any]):
         return save_config(projects.path(slug), body).to_dict()
+
+    @r.patch("/projects/{slug}/llm/config")
+    def patch_config(slug: str, body: dict[str, Any]):
+        """Cambia solo los campos enviados (lo que usa la interfaz)."""
+        return update_config(projects.path(slug), body).to_dict()
+
+    # ------------------------------------------- biblioteca de prompts de sistema
+    @r.get("/projects/{slug}/llm/prompts")
+    def list_prompts(slug: str):
+        return prompts.list_prompts(projects.path(slug))
+
+    @r.post("/projects/{slug}/llm/prompts")
+    def save_prompt(slug: str, body: PromptBody):
+        return prompts.save_prompt(projects.path(slug), body.name, body.text, body.description)
+
+    @r.delete("/projects/{slug}/llm/prompts/{pid}")
+    def delete_prompt(slug: str, pid: str):
+        prompts.delete_prompt(projects.path(slug), pid)
+        return {"ok": True}
 
     @r.post("/projects/{slug}/llm/chat")
     def chat(slug: str, body: ChatBody):

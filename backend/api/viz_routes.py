@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from core import CoreError
-from core.llm import bench, load_config
+from core.llm import bench, load_config, rag
 from core.projects import Projects
 from core.viz import available
 from core.viz.projection import pca3
@@ -23,6 +23,7 @@ class AnalyzeBody(BaseModel):
     prompt: str
     max_new_tokens: int = 40
     use_system: bool = True
+    use_rag: bool = False   # añadir los fragmentos del RAG, como en el chat
 
 
 class ProjectionBody(BaseModel):
@@ -75,10 +76,27 @@ def viz_router(projects: Projects, engine=None, ollama=None) -> APIRouter:
     def unload():
         return get_engine().unload()
 
+    def rag_context(slug: str, prompt: str) -> tuple[str, list[dict]]:
+        """Devuelve la pregunta con las notas delante (como en el chat) y los fragmentos."""
+        """Los mismos fragmentos que recibiría el modelo en el chat (si el RAG está activo)."""
+        try:
+            cfg = load_config(projects.path(slug))
+        except CoreError:
+            return "", []
+        if not cfg.rag_enabled or ollama is None:
+            return prompt, []
+        frags = rag.search(ollama, cfg.embed_model, projects.data_dir(slug), prompt,
+                           cfg.rag_top_k, cfg.rag_min_score, cfg.rag_hybrid)
+        return rag.with_context(prompt, frags), frags
+
     @r.post("/projects/{slug}/viz/analyze")
     def analyze(slug: str, body: AnalyzeBody):
         projects.path(slug)
-        return get_engine().analyze(body.prompt, system_of(slug, body.use_system), body.max_new_tokens)
+        prompt, fragments = body.prompt, []
+        if body.use_rag:
+            prompt, fragments = rag_context(slug, body.prompt)
+        out = get_engine().analyze(prompt, system_of(slug, body.use_system), body.max_new_tokens)
+        return {**out, "prompt": body.prompt, "rag": fragments}
 
     @r.get("/viz/attention")
     def attention(layer: int, head: int | None = None):
@@ -88,8 +106,15 @@ def viz_router(projects: Projects, engine=None, ollama=None) -> APIRouter:
     def projection(slug: str, body: ProjectionBody):
         """Las preguntas del banco (y las que añadas) en 3D, coloreadas por categoría."""
         folder = projects.path(slug)
-        items = [{"label": q["question"], "category": q["category"], "id": q["id"]}
-                 for q in bench.load_questions(folder)]
+        # Todas las preguntas de todos los bancos (las de otros bancos llevan su nombre delante).
+        items, seen = [], set()
+        for name in bench.list_sets(folder):
+            for q in bench.load_questions(folder, name):
+                if q["question"] in seen:
+                    continue
+                seen.add(q["question"])
+                cat = q["category"] if name == bench.DEFAULT_SET else f"{name} · {q['category']}"
+                items.append({"label": q["question"], "category": cat, "id": f"{name}-{q['id']}"})
         items += [{"label": t, "category": "tus preguntas", "id": f"extra-{i}"}
                   for i, t in enumerate(x for x in body.extra if x.strip())]
         if len(items) < 3:

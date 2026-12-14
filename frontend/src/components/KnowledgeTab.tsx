@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import {
   ActionIcon, Badge, Button, Card, Code, FileInput, Group, NumberInput, Paper, Progress, SimpleGrid, Slider,
-  Stack, Switch, Table, Text, TextInput, Title, Tooltip,
+  Select, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
 } from '@mantine/core';
 import { IconDatabaseImport, IconSearch, IconTrash, IconUpload } from '@tabler/icons-react';
 import {
-  projectsApi, ragApi, type BenchStatus, type LlmConfig, type Project, type RagFragment, type RagStatus,
+  canEmbed, projectsApi, ragApi, type BenchStatus, type LlmModel, type LlmConfig, type Project, type RagFragment, type RagStatus,
 } from '../api';
 import { useI18n } from '../i18n';
 import { notifyError, notifyOk } from '../notify';
@@ -39,6 +39,7 @@ export default function KnowledgeTab({ project }: { project: Project }) {
   const { t, errorText } = useI18n();
   const [st, setSt] = useState<RagStatus | null>(null);
   const [cfg, setCfg] = useState<LlmConfig | null>(null);
+  const [embedModels, setEmbedModels] = useState<LlmModel[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [job, setJob] = useState<BenchStatus>({ state: 'idle' });
   const [query, setQuery] = useState('');
@@ -48,6 +49,7 @@ export default function KnowledgeTab({ project }: { project: Project }) {
   const load = () => Promise.all([ragApi.status(project.slug), projectsApi.config(project.slug)])
     .then(([s, c]) => { setSt(s); setCfg(c); }).catch(fail);
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { projectsApi.models().then((ms) => setEmbedModels(ms.filter(canEmbed))).catch(() => undefined); }, []);
   useEffect(() => { load(); ragApi.indexStatus(project.slug).then(setJob).catch(() => undefined); }, [project.slug]);
 
   const indexing = job.state === 'running';
@@ -72,9 +74,8 @@ export default function KnowledgeTab({ project }: { project: Project }) {
   };
   const saveCfg = (patch: Partial<LlmConfig>) => {
     if (!cfg) return;
-    const next = { ...cfg, ...patch };
-    setCfg(next);
-    projectsApi.saveConfig(project.slug, next).then(setCfg).catch(fail);
+    setCfg({ ...cfg, ...patch });
+    projectsApi.patchConfig(project.slug, patch).then(setCfg).catch((e) => { fail(e); load(); });
   };
   const search = () => ragApi.search(project.slug, query).then(setHits).catch(fail);
   const stateColor = { indexed: 'teal', stale: 'yellow', new: 'blue' } as const;
@@ -99,9 +100,10 @@ export default function KnowledgeTab({ project }: { project: Project }) {
           </SimpleGrid>
           <Switch mt="md" label={t('rag.hybrid')} description={t('rag.hybridHelp')} checked={cfg.rag_hybrid}
             onChange={(e) => saveCfg({ rag_hybrid: e.currentTarget.checked })} />
-          <TextInput mt="sm" label={t('rag.embedModel')} description={t('rag.embedModelHelp')} value={cfg.embed_model}
-            onChange={(e) => setCfg({ ...cfg, embed_model: e.currentTarget.value })}
-            onBlur={() => saveCfg({})} />
+          {/* Solo modelos de embeddings: uno de chat aquí no serviría para buscar. */}
+          <Select mt="sm" label={t('rag.embedModel')} description={t('rag.embedModelHelp')} value={cfg.embed_model}
+            data={[...new Set([cfg.embed_model, ...embedModels.map((m) => m.name)])]}
+            allowDeselect={false} onChange={(v) => v && v !== cfg.embed_model && saveCfg({ embed_model: v })} />
         </Card>
       )}
 

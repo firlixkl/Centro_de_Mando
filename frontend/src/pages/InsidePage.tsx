@@ -7,11 +7,12 @@ import {
   SimpleGrid, Slider, Stack, Switch, Table, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { IconCube, IconEye, IconInfoCircle, IconPlayerPlay, IconPower } from '@tabler/icons-react';
-import { vizApi, type Project, type VizAnalysis, type VizPoint, type VizStatus } from '../api';
+import { projectsApi, shortModel, vizApi, type LlmConfig, type Project, type VizAnalysis, type VizPoint, type VizStatus } from '../api';
 import { useI18n } from '../i18n';
 import { notifyError } from '../notify';
 import Heatmap from '../components/Heatmap';
 import Scatter3D from '../components/Scatter3D';
+import { Fragments } from '../components/KnowledgeTab';
 
 const show = (s: string) => s.replace(/\n/g, '⏎').replace(/ /g, '·') || '∅';
 
@@ -31,6 +32,8 @@ export default function InsidePage({ project }: { project: Project }) {
   const [prompt, setPrompt] = useState('¿Con qué comando de nmap veo las versiones de los servicios de 10.10.10.5?');
   const [maxTokens, setMaxTokens] = useState(30);
   const [useSystem, setUseSystem] = useState(true);
+  const [useRag, setUseRag] = useState(false);
+  const [chatCfg, setChatCfg] = useState<LlmConfig | null>(null);
   const [busy, setBusy] = useState(false);
   const [an, setAn] = useState<VizAnalysis | null>(null);
   const [metric, setMetric] = useState<'change' | 'mlp'>('change');
@@ -48,6 +51,11 @@ export default function InsidePage({ project }: { project: Project }) {
   }).catch((e) => notifyError(t('common.error'), errorText(e)));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { refresh(); }, []);
+  // El modelo y el RAG que usa el chat de este proyecto, para avisar de las diferencias.
+  useEffect(() => {
+    projectsApi.config(project.slug).then((c) => { setChatCfg(c); setUseRag(c.rag_enabled); })
+      .catch(() => setChatCfg(null));
+  }, [project.slug]);
   useEffect(() => {
     if (status?.state !== 'loading') return;
     const id = window.setInterval(refresh, 2000);
@@ -59,7 +67,7 @@ export default function InsidePage({ project }: { project: Project }) {
   const run = async () => {
     setBusy(true);
     try {
-      const r = await vizApi.analyze(project.slug, prompt, maxTokens, useSystem);
+      const r = await vizApi.analyze(project.slug, prompt, maxTokens, useSystem, useRag);
       setAn(r);
       setLayer(r.attention_layer);
       setHead('avg');
@@ -92,6 +100,13 @@ export default function InsidePage({ project }: { project: Project }) {
     }
   };
 
+  // Memorizado: si el array cambiara en cada render, el mapa perdería lo marcado.
+  const points3d = useMemo(() => (points ?? []).map((p) => ({ ...p, group: p.category })), [points]);
+  const mapLabels = useMemo(() => ({
+    front: t('inside.map.front'), top: t('inside.map.top'), side: t('inside.map.side'), reset: t('inside.map.reset'),
+    help: t('inside.map.nav'), zoomIn: t('inside.map.zoomIn'), zoomOut: t('inside.map.zoomOut'),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [t]);
   const heat = useMemo(() => (an ? (metric === 'change' ? an.layer_change : an.mlp_activity) : []), [an, metric]);
   const tok = (c: number) => (an ? show(an.tokens[c]?.text ?? '') : '');
 
@@ -120,6 +135,9 @@ export default function InsidePage({ project }: { project: Project }) {
               </Button>
               {ready && <Button variant="default" onClick={() => vizApi.unload().then(setStatus)}>{t('inside.unload')}</Button>}
             </Group>
+            {chatCfg && (
+              <Text size="xs" c="dimmed">{t('inside.chatModel', { model: shortModel(chatCfg.model) })}</Text>
+            )}
             {status?.state === 'loading' && <Text size="sm" c="yellow">{t('inside.loading')}</Text>}
             {status?.state === 'error' && <Text size="sm" c="red">{status.error}</Text>}
             {ready && status && (
@@ -147,12 +165,23 @@ export default function InsidePage({ project }: { project: Project }) {
             {t('inside.analyze')}
           </Button>
         </Group>
-        <Switch mt="xs" size="xs" label={t('inside.useSystem')} checked={useSystem}
-          onChange={(e) => setUseSystem(e.currentTarget.checked)} />
+        <Group mt="xs" gap="lg">
+          <Switch size="xs" label={t('inside.useSystem')} checked={useSystem}
+            onChange={(e) => setUseSystem(e.currentTarget.checked)} />
+          <Switch size="xs" label={t('inside.useRag')} checked={useRag} disabled={!chatCfg?.rag_enabled}
+            description={chatCfg?.rag_enabled ? undefined : t('inside.useRagOff')}
+            onChange={(e) => setUseRag(e.currentTarget.checked)} />
+        </Group>
         {an && (
           <Paper withBorder p="sm" mt="sm">
             <Text size="xs" c="dimmed">{t('inside.answer', { ms: Math.round(an.generate_ms), n: an.n_tokens - an.n_prompt })}</Text>
             <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{an.answer}</Text>
+            {an.rag && an.rag.length > 0 && (
+              <>
+                <Text size="xs" c="dimmed" mt="sm" mb={4}>{t('inside.ragUsed', { n: an.rag.length })}</Text>
+                <Fragments fragments={an.rag} />
+              </>
+            )}
           </Paper>
         )}
       </Card>
@@ -252,7 +281,7 @@ export default function InsidePage({ project }: { project: Project }) {
         <Explain>{t('inside.map.help')}</Explain>
         {points && (
           <>
-            <Scatter3D points={points.map((p) => ({ ...p, group: p.category }))} />
+            <Scatter3D points={points3d} explained={explained} labels={mapLabels} />
             <Text size="xs" c="dimmed" mt="xs">
               {t('inside.map.explained', { a: Math.round(explained[0] * 100), b: Math.round(explained[1] * 100), c: Math.round(explained[2] * 100) })}
             </Text>

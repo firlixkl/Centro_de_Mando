@@ -88,7 +88,11 @@ def test_chat_uses_fragments_only_when_enabled(tmp_path):
     rag_ev = next(e for e in on if e["type"] == "rag")
     prompt = next(e for e in on if e["type"] == "prompt")
     assert rag_ev["fragments"][0]["doc"] == "nmap.md"
-    assert "-sV" in prompt["messages"][0]["content"] and "[1]" in prompt["messages"][0]["content"]
+    last = prompt["messages"][-1]
+    # Las notas van en la pregunta (no en el sistema) y la pregunta queda al final.
+    assert last["role"] == "user" and "-sV" in last["content"] and "[1]" in last["content"]
+    assert last["content"].endswith("Pregunta: versiones de servicios con nmap")
+    assert "Documentación" not in prompt["messages"][0]["content"]
 
 
 def test_rag_api_end_to_end(tmp_path):
@@ -161,3 +165,15 @@ def test_hybrid_search_rescues_exact_terms(tmp_path):
     assert any(h["doc"] == "b.md" for h in hits) and "keyword" in hits[0]
     assert rag.search(c, "qwen3-embedding:0.6b", data, "seguridad web CWE-611", k=2, min_score=0.99,
                       hybrid=False) == []
+
+
+def test_mismatched_index_files_are_ignored(tmp_path):
+    """Si vectores y metadatos no casan (escritura cortada), no se busca con ellos."""
+    import numpy as np
+    folder = tmp_path / "rag"
+    folder.mkdir()
+    (folder / "index.json").write_text(json.dumps({"embed_model": "e", "chunks": [{"doc": "a", "text": "x"}]}),
+                                       encoding="utf-8")
+    np.save(folder / "vectors.npy", np.zeros((3, 4), np.float32))
+    assert rag.load_index(tmp_path) == (None, None)
+    assert rag.search(fake_client(), "e", tmp_path, "hola") == []

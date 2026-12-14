@@ -8,7 +8,7 @@ Cómo funciona, paso a paso:
 3. Los vectores se guardan en `data/rag/` (el «almacén vectorial»).
 4. En cada pregunta se calcula su vector y se buscan los fragmentos más
    cercanos (similitud coseno: 1 = mismo significado, 0 = nada que ver).
-5. Los mejores se pegan en el prompt de sistema y el modelo responde leyéndolos.
+5. Los mejores se ponen delante de la pregunta, como notas de apoyo, y el modelo responde con sus palabras.
 
 Los pesos del modelo no cambian: solo recibe texto extra. El almacén es un
 fichero de numpy; para miles de fragmentos, buscar por fuerza bruta va de sobra.
@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import threading
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -142,12 +144,35 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# El índice son dos ficheros (vectores y metadatos) que deben ir siempre a la par:
+# se leen y se escriben bajo este candado para que un chat que pregunta mientras
+# se reindexa no lea los vectores nuevos con los metadatos viejos.
+_INDEX_LOCK = threading.Lock()
+
+
 def load_index(data_dir: Path) -> tuple[dict | None, np.ndarray | None]:
     folder = _store(data_dir)
     meta_p, vec_p = folder / "index.json", folder / "vectors.npy"
-    if not meta_p.is_file() or not vec_p.is_file():
-        return None, None
-    return json.loads(meta_p.read_text(encoding="utf-8")), np.load(vec_p)
+    with _INDEX_LOCK:
+        if not meta_p.is_file() or not vec_p.is_file():
+            return None, None
+        meta, vecs = json.loads(meta_p.read_text(encoding="utf-8")), np.load(vec_p)
+    if vecs.ndim != 2 or len(meta.get("chunks", [])) != vecs.shape[0]:
+        return None, None   # ficheros que no casan (p. ej. una escritura cortada): hay que reindexar
+    return meta, vecs
+
+
+def _save_index(data_dir: Path, meta: dict, mat: np.ndarray) -> None:
+    """Escribe en ficheros temporales y los cambia de golpe (os.replace es atómico):
+    si el programa se corta a mitad, queda el índice anterior entero."""
+    folder = _store(data_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp_vec, tmp_meta = folder / "vectors.tmp.npy", folder / "index.tmp.json"
+    np.save(tmp_vec, mat)
+    tmp_meta.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    with _INDEX_LOCK:
+        os.replace(tmp_vec, folder / "vectors.npy")
+        os.replace(tmp_meta, folder / "index.json")
 
 
 def status(project_dir: Path, data_dir: Path) -> dict:
@@ -212,12 +237,11 @@ def build_index(client: Ollama, embed_model: str, project_dir: Path, data_dir: P
     mat = np.asarray(vectors, dtype=np.float32) if vectors else np.zeros((0, 0), np.float32)
     if mat.size:
         mat /= np.linalg.norm(mat, axis=1, keepdims=True) + 1e-12   # normalizar: coseno = producto
-    folder = _store(data_dir)
-    folder.mkdir(parents=True, exist_ok=True)
-    np.save(folder / "vectors.npy", mat)
-    meta = {"embed_model": embed_model, "chunker": CHUNKER_VERSION, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    meta = {"embed_model": embed_model, "chunker": CHUNKER_VERSION,
+            "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "docs": docs_meta, "chunks": chunks}
-    (folder / "index.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    _save_index(data_dir, meta, mat)
+    # «questions» lo usa el lanzador de trabajos en segundo plano para el progreso final.
     return {"questions": len(chunks), "chunks": len(chunks), "embedded": total, "docs": len(docs_meta)}
 
 
@@ -296,9 +320,21 @@ def search(client: Ollama, embed_model: str, data_dir: Path, query: str,
     return out
 
 
-def context_block(fragments: list[dict]) -> str:
-    """Texto que se añade al prompt de sistema con los fragmentos encontrados."""
-    parts = [f"[{i}] ({f['doc']}{' · ' + f['heading'] if f.get('heading') else ''})\n{f['text']}"
-             for i, f in enumerate(fragments, 1)]
-    return ("\n\nDocumentación de referencia del proyecto. Úsala si sirve para responder y "
-            "cita el número del fragmento entre corchetes; si no sirve, ignórala:\n\n" + "\n\n".join(parts))
+def with_context(question: str, fragments: list[dict]) -> str:
+    """La pregunta del usuario con los fragmentos encontrados delante.
+
+    Van en el mensaje del usuario y no en el prompt de sistema: los modelos
+    pequeños (y los que no tienen rol de sistema, como Gemma) tratan un prompt de
+    sistema lleno de documentación como si su tarea fuera recitarla. Así reciben
+    las notas como material de apoyo, la instrucción justo antes de la pregunta y
+    la pregunta al final, que es lo que mejor recuerdan."""
+    if not fragments:
+        return question
+    notes = "\n\n".join(
+        f"[{i}] ({f['doc']}{' · ' + f['heading'] if f.get('heading') else ''})\n{f['text']}"
+        for i, f in enumerate(fragments, 1))
+    return ("Notas de consulta (pueden servir o no):\n\n" + notes + "\n\n---\n"
+            "Responde a la pregunta de abajo con tus propias palabras, como se lo explicarías a un "
+            "compañero. Usa las notas solo como apoyo para acertar: no las copies, no las resumas y no "
+            "hables de ellas. Si no sirven para esta pregunta, ignóralas. Responde en el idioma de la "
+            "pregunta.\n\nPregunta: " + question)

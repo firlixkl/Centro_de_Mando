@@ -13,11 +13,13 @@
 - num_predict: máximo de tokens por respuesta. Sin límite, un modelo pequeño
   puede entrar en bucle y escribir sin parar (y bloquear a Ollama, que atiende
   las peticiones de una en una).
+- rag_hybrid: mezclar la búsqueda por significado con la de palabras exactas (BM25).
 """
 
 from __future__ import annotations
 
 import json
+import threading
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
@@ -105,3 +107,19 @@ def save_config(project_dir: Path, raw: dict[str, Any]) -> LLMConfig:
         raise CoreError("not_llm_project", "This project has no language model", status=400)
     path.write_text(json.dumps(cfg.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return cfg
+
+
+_WRITE_LOCK = threading.Lock()
+
+
+def update_config(project_dir: Path, patch: dict[str, Any]) -> LLMConfig:
+    """Cambia solo los campos de `patch` y deja el resto como está en disco.
+
+    Así dos pantallas que editan partes distintas (Configuración y Conocimiento)
+    no se pisan la una a la otra con copias viejas."""
+    known = {f.name for f in fields(LLMConfig)}
+    unknown = sorted(set(patch) - known)
+    if unknown:
+        raise CoreError("invalid_param", f"Unknown setting: {', '.join(unknown)}", param=unknown[0])
+    with _WRITE_LOCK:   # leer y escribir de una vez: dos cambios seguidos no se pierden
+        return save_config(project_dir, {**load_config(project_dir).to_dict(), **patch})
